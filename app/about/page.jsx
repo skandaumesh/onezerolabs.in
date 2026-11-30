@@ -9,8 +9,8 @@ import { CLIENT_NAMES, listNames } from '@/lib/seo'
 // `position` is where each photo is anchored when the 4:5 card crops it.
 const founders = [
   { name: 'Skanda Umesh', img: '/founders/skanda.jpeg', position: '50% 25%' },
-  // A 900px copy of public/founders/tanisha.jpeg (3024px, 1.4MB).
-  { name: 'Tanisha Karve', img: '/founders/tanisha-web.jpg', position: '50% 30%' },
+  // Already cropped to 4:5, so the card shows it whole.
+  { name: 'Tanisha Karve', img: '/founders/tanisha-2026.jpg', position: '50% 50%' },
 ]
 
 const H2 = `${HEADING} mb-7 text-4xl sm:text-5xl lg:text-[56px]`
