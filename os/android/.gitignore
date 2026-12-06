@@ -14,4 +14,10 @@ keystore/
 *.keystore
 
 # Firebase settings for push. Not secret, but specific to our project.
-app/google-services.json
+# Also covers browser copies such as "google-services (4).json".
+app/google-services*.json
+
+# Firebase server keys (service accounts) are secret: they can send push to every
+# phone and manage the project. They belong in Vercel's settings, never here.
+*firebase-adminsdk*.json
+*service-account*.json

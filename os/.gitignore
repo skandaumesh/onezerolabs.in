@@ -8,3 +8,8 @@ node_modules/
 
 # Vercel's link to the hosted project, made by the CLI on this computer.
 .vercel
+
+# Google and Firebase server keys are secret, wherever they are saved in this app.
+# The live site reads its key from Vercel's settings.
+*firebase-adminsdk*.json
+*service-account*.json
