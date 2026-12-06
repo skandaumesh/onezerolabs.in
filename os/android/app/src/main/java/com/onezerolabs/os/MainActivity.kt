@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
     /** The page a notice points to, or the start page. Only paths on our own site are followed. */
     private fun urlFor(intent: Intent?): String {
         val path = intent?.getStringExtra(EXTRA_PATH)
-        return if (path != null && path.startsWith("/") && !path.startsWith("//")) BuildConfig.BASE_URL + path else BuildConfig.BASE_URL + "/"
+        return if (path != null && path.startsWith("/") && !path.startsWith("//")) BuildConfig.BASE_URL + path else BuildConfig.BASE_URL + BuildConfig.START_PATH
     }
 
     private fun isOurs(uri: Uri) = uri.scheme == base.scheme && uri.host == base.host && uri.port == base.port
@@ -141,7 +141,8 @@ class MainActivity : ComponentActivity() {
             allowFileAccess = false
             mediaPlaybackRequiresUserGesture = true
             setSupportZoom(false)
-            userAgentString = "$userAgentString OZLApp/${BuildConfig.VERSION_NAME}"
+            // The employees' app says so, so the sign-in page speaks to employees.
+            userAgentString = "$userAgentString OZLApp/${BuildConfig.VERSION_NAME}" + if (BuildConfig.TEAM) " OZLTeam" else ""
         }
         CookieManager.getInstance().apply {
             setAcceptCookie(true)

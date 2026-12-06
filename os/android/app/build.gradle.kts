@@ -28,8 +28,27 @@ android {
         targetSdk = 36
         versionCode = 2
         versionName = "1.0.1"
-        buildConfigField("String", "BASE_URL", "\"https://cofounders.onezerolabs.in\"")
         manifestPlaceholders["cleartext"] = "false"
+    }
+
+    // Two apps from one code base: the founders' OS, and the employees' Team app.
+    // They install side by side, each with its own name and address.
+    flavorDimensions += "audience"
+    productFlavors {
+        create("founders") {
+            dimension = "audience"
+            applicationId = "in.onezerolabs.os"
+            buildConfigField("String", "BASE_URL", "\"https://cofounders.onezerolabs.in\"")
+            buildConfigField("String", "START_PATH", "\"/\"")
+            buildConfigField("boolean", "TEAM", "false")
+        }
+        create("team") {
+            dimension = "audience"
+            applicationId = "in.onezerolabs.team"
+            buildConfigField("String", "BASE_URL", "\"https://team.onezerolabs.in\"")
+            buildConfigField("String", "START_PATH", "\"/team\"")
+            buildConfigField("boolean", "TEAM", "true")
+        }
     }
 
     signingConfigs {
@@ -53,12 +72,10 @@ android {
             val testUrl = (project.findProperty("ozlTestUrl") as String?) ?: "http://10.0.2.2:3200"
             buildConfigField("String", "BASE_URL", "\"$testUrl\"")
             manifestPlaceholders["cleartext"] = "true"
-            resValue("string", "app_name", "OZL OS Test")
         }
         release {
             isMinifyEnabled = false
             signingConfigs.findByName("release")?.let { signingConfig = it }
-            resValue("string", "app_name", "OZL OS")
         }
     }
 
@@ -70,6 +87,24 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// The name under the icon: "OZL OS" or "OZL Team", with "Test" on a test build.
+androidComponents {
+    onVariants { variant ->
+        val name = (if (variant.flavorName == "team") "OZL Team" else "OZL OS") + if (variant.buildType == "debug") " Test" else ""
+        variant.resValues.put(variant.makeResValueKey("string", "app_name"), com.android.build.api.variant.ResValue(name, null))
+    }
+}
+
+// Push works only for an app Firebase knows about. Any other build leaves Firebase out
+// and checks for news every 15 minutes instead, so it still builds and still reminds.
+val firebaseApps = file("google-services.json").takeIf { it.exists() }?.readText() ?: ""
+tasks.configureEach {
+    val match = Regex("process(Founders|Team)(Debug|Release)GoogleServices").matchEntire(name) ?: return@configureEach
+    val id = (if (match.groupValues[1] == "Team") "in.onezerolabs.team" else "in.onezerolabs.os") +
+        if (match.groupValues[2] == "Debug" && project.findProperty("ozlSameId") == null) ".test" else ""
+    if ("\"$id\"" !in firebaseApps) enabled = false
 }
 
 kotlin {
