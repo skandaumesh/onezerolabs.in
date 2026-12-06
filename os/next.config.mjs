@@ -27,7 +27,11 @@ const nextConfig = {
   allowedDevOrigins: ['10.*.*.*', '192.168.*.*'],
 
   // Documents go up one file at a time, at most 4 MB each (lib/documents.mjs).
-  experimental: { serverActions: { bodySizeLimit: '4.5mb' } },
+  experimental: {
+    serverActions: { bodySizeLimit: '4.5mb' },
+    // Reminders when the installed Next.js has a published security advisory (the default, made explicit).
+    agentUpgrade: 'security',
+  },
 
   poweredByHeader: false,
 
