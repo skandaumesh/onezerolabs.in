@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { readSession, requireSecret, SESSION_COOKIE } from '@/lib/session.mjs'
 
 /**
- * Everything except the login page needs a valid session.
+ * Everything except the login page and invite links needs a valid session.
  *
  * Server actions pass through: each one checks the session itself and redirects
  * in a form the page can follow. Redirected here, an expired session would leave
@@ -12,7 +12,10 @@ import { readSession, requireSecret, SESSION_COOKIE } from '@/lib/session.mjs'
 export function proxy(request) {
   const signedIn = readSession(request.cookies.get(SESSION_COOKIE)?.value, requireSecret())
   const isAction = request.method === 'POST' && request.headers.has('next-action')
-  if (signedIn || isAction || request.nextUrl.pathname === '/login') return NextResponse.next()
+  // An invite link is opened before its owner has a password. The page itself
+  // checks the token, and shows nothing for a wrong or used one.
+  const path = request.nextUrl.pathname
+  if (signedIn || isAction || path === '/login' || path.startsWith('/join/')) return NextResponse.next()
   return NextResponse.redirect(new URL('/login', request.url))
 }
 

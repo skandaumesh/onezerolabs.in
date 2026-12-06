@@ -41,8 +41,8 @@ function Ring({ percent, done }) {
  * One goal in one period. A tap changes it on screen at once and the server
  * catches up; if the server refuses, it goes back and says why.
  */
-export function GoalRow({ goal, period, start, users, periodPhrase }) {
-  const [state, run] = useActionState(stepGoal, null)
+export function GoalRow({ goal, period, start, users, periodPhrase, stepAction = stepGoal, sheet }) {
+  const [state, run] = useActionState(stepAction, null)
   const [shown, change] = useOptimistic({ value: goal.value, done: goal.done }, (current, step) =>
     step === 'toggle' ? { ...current, done: !current.done } : { ...current, value: Math.max(0, current.value + (step === 'down' ? -1 : 1)) }
   )
@@ -82,10 +82,9 @@ export function GoalRow({ goal, period, start, users, periodPhrase }) {
       )}
 
       <div className="min-w-0 flex-1">
-        <SheetButton
-          title="Goal"
-          className="press block w-full text-left"
-          label={
+        {sheet === null ? (
+          // No sheet: a goal set by someone else, which this person can only tick or count.
+          <div className="block w-full text-left">
             <>
               <span className={`block break-words text-body md:text-sub ${done ? 'text-muted line-through' : 'text-ink'}`}>{goal.title}</span>
               <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-foot text-muted">
@@ -99,10 +98,30 @@ export function GoalRow({ goal, period, start, users, periodPhrase }) {
                 {done && !goal.target && <Badge tone="good">Done</Badge>}
               </span>
             </>
-          }
-        >
-          <GoalEditForm goal={{ ...goal, ...shown }} users={users} start={start} periodPhrase={periodPhrase} />
-        </SheetButton>
+          </div>
+        ) : (
+          <SheetButton
+            title="Goal"
+            className="press block w-full text-left"
+            label={
+              <>
+                <span className={`block break-words text-body md:text-sub ${done ? 'text-muted line-through' : 'text-ink'}`}>{goal.title}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-foot text-muted">
+                  {goal.target && <span className={done ? 'font-medium text-good' : 'tabular-nums'}>{progressText({ ...goal, ...shown })}</span>}
+                  {goal.repeats && (
+                    <span className="inline-flex items-center gap-1">
+                      <Repeat size={13} aria-hidden="true" />
+                      Every {PERIOD[period].noun}
+                    </span>
+                  )}
+                  {done && !goal.target && <Badge tone="good">Done</Badge>}
+                </span>
+              </>
+            }
+          >
+            {sheet ?? <GoalEditForm goal={{ ...goal, ...shown }} users={users} start={start} periodPhrase={periodPhrase} />}
+          </SheetButton>
+        )}
       </div>
 
       {taps && (

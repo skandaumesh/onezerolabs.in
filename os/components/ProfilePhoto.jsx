@@ -14,9 +14,9 @@ import { squarePhoto } from '@/lib/photo-client'
  * Your photo at the top of Profile. Tap it, or "Choose photo", to pick one; it
  * is cropped to a square from the middle on the phone before it is sent.
  */
-export function ProfilePhoto({ name, photo, children }) {
+export function ProfilePhoto({ name, photo, children, setAction = setProfilePhoto, removeAction = removeProfilePhoto }) {
   const pickRef = useRef(null)
-  const [state, run, saving] = useActionState(setProfilePhoto, null)
+  const [state, run, saving] = useActionState(setAction, null)
   const [preparing, setPreparing] = useState(false)
   const [problem, setProblem] = useState(null)
   const busy = preparing || saving
@@ -64,7 +64,7 @@ export function ProfilePhoto({ name, photo, children }) {
             {busy ? 'Saving…' : photo ? 'Change photo' : 'Choose photo'}
           </button>
           {/* The form stays when the photo has gone, so it can still say so. */}
-          <ActionForm action={removeProfilePhoto} success="Photo removed" errorTitle="Couldn’t Remove" className="contents">
+          <ActionForm action={removeAction} success="Photo removed" errorTitle="Couldn’t Remove" className="contents">
             {photo && !busy && (
               <ConfirmSubmit title="Remove Your Photo?" message="Your initial shows instead, for both of you." confirm="Remove" className={`${BUTTON_TEXT} text-late`}>
                 Remove

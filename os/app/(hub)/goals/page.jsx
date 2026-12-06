@@ -7,7 +7,7 @@ import { BUTTON_PRIMARY, BUTTON_TEXT, Card, Empty, PageHeader, Tabs } from '@/co
 import { requireUser } from '@/lib/auth'
 import { isValidDay, todayIST } from '@/lib/dates.mjs'
 import { goalState, GOAL_PERIODS, PERIOD, periodLabel, periodStart, shiftPeriod } from '@/lib/goals.mjs'
-import { listGoals, listUsers } from '@/lib/queries'
+import { listGoals, listTeam } from '@/lib/queries'
 
 export const metadata = { title: 'Goals' }
 
@@ -27,7 +27,7 @@ export default async function GoalsPage({ searchParams }) {
   const label = periodLabel(period, start, today)
   const href = (p, on) => `/goals?period=${p}${on && on !== periodStart(p, today) ? `&on=${on}` : ''}`
 
-  const [goals, users] = await Promise.all([listGoals(period, start), listUsers()])
+  const [goals, users] = await Promise.all([listGoals(period, start), listTeam()])
   const doneCount = goals.filter((g) => goalState(g).done).length
   const groups = [
     { key: 'both', title: 'Together', items: goals.filter((g) => g.for_both) },

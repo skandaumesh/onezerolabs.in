@@ -7,6 +7,7 @@ import { APPROVALS, PRIORITIES, RECURRENCES } from '@/lib/constants.mjs'
 import { minutesIST, todayIST } from '@/lib/dates.mjs'
 import { sql, tx } from '@/lib/db.mjs'
 import { taskChanged, tasksMoved } from '@/lib/notify'
+import { flipTask } from '@/lib/task-tick'
 import { day, oneOf, text, time, uuid } from '@/lib/forms'
 import { parseMeetLink } from '@/lib/meet.mjs'
 import { parseTask, whenText } from '@/lib/parse-task.mjs'
@@ -17,7 +18,6 @@ const TIME_NEEDS_DATE = 'Choose a date to go with that time.'
 /** "both", one founder, or nobody, from the Assign to choice. */
 const assignment = (form) =>
   text(form, 'assignee_id') === 'both' ? { assigneeId: null, forBoth: true } : { assigneeId: uuid(form, 'assignee_id'), forBoth: false }
-const INTERVAL = { daily: '1 day', weekly: '1 week', monthly: '1 month', yearly: '1 year' }
 // What a notice about a task needs to know.
 const NOTICE_FIELDS = `id, title, assignee_id, for_both, due_date, to_char(due_time, 'HH24:MI') AS due_time, meet_link`
 
@@ -62,7 +62,8 @@ export async function quickAddTask(_prev, form) {
   if (!said) return { error: 'Say or type what needs doing.' }
 
   const today = todayIST()
-  const users = await sql('SELECT id, name FROM users ORDER BY name')
+  // Anyone active can be named, so "give Asha the logo task" works; "both" still means the founders.
+  const users = await sql('SELECT id, name FROM users WHERE active ORDER BY name')
   const task = parseTask(said, { today, minutesNow: minutesIST(), users, meId: user.id })
   if (!task.title) return { error: `I heard “${said}” but not what the task is. Try saying it again.` }
 
@@ -160,48 +161,8 @@ export async function updateTask(_prev, form) {
  */
 export async function toggleTask(_prev, form) {
   await requireUser()
-  const id = uuid(form, 'id')
-  const [task] = await sql(
-    `SELECT t.*, (b.id IS NOT NULL AND b.done_at IS NULL) AS is_blocked, b.title AS blocker_title
-     FROM tasks t LEFT JOIN tasks b ON b.id = t.blocked_by
-     WHERE t.id = $1`,
-    [id]
-  )
-  if (!task) return { error: 'This task no longer exists.' }
-
-  if (task.done_at) {
-    await sql('UPDATE tasks SET done_at = NULL WHERE id = $1', [id])
-  } else {
-    if (task.is_blocked) return { error: `Waiting on “${task.blocker_title}”. Finish that first.` }
-    await tx(async (t) => {
-      await t.query(`UPDATE tasks SET done_at = now(), recurrence = 'none' WHERE id = $1`, [id])
-      if (task.recurrence !== 'none') {
-        // A daily task ticked off late comes back tomorrow, not on a day already gone.
-        const today = todayIST()
-        const from = task.recurrence === 'daily' && task.due_date < today ? today : task.due_date
-        await t.query(
-          `INSERT INTO tasks (project_id, title, notes, assignee_id, created_by, priority, due_date, approval, recurrence, due_time, for_both, meet_link)
-           VALUES ($1, $2, $3, $4, $5, $6, ($7::date + $8::interval)::date, $9, $10, $11, $12, $13)`,
-          [
-            task.project_id,
-            task.title,
-            task.notes,
-            task.assignee_id,
-            task.created_by,
-            task.priority,
-            from,
-            INTERVAL[task.recurrence],
-            task.approval === 'not_required' ? 'not_required' : 'awaiting',
-            task.recurrence,
-            task.due_time,
-            task.for_both,
-            task.meet_link,
-          ]
-        )
-      }
-    })
-  }
-
+  const result = await flipTask(uuid(form, 'id'))
+  if (result.error) return result
   await tasksMoved()
   revalidatePath('/', 'layout')
   return { ok: true }

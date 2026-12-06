@@ -9,6 +9,7 @@ import { getAvatar } from '@/lib/queries'
  * privately, for good; a new photo comes with a new address.
  */
 export async function GET(request, { params }) {
+  // Any signed-in member: teammates see each other's photos.
   if (!(await getUser())) return NextResponse.redirect(new URL('/login', request.url))
   const { id } = await params
   const photo = isUuid(id) ? await getAvatar(id) : null

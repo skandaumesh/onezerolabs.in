@@ -27,7 +27,7 @@ import { getUser, requireUser } from '@/lib/auth'
 import { APPROVALS, PRIORITIES, RECURRENCES } from '@/lib/constants.mjs'
 import { formatDateTime } from '@/lib/dates.mjs'
 import { isUuid } from '@/lib/forms'
-import { getTask, listBlockerOptions, listComments, listSubtasks, listUsers } from '@/lib/queries'
+import { getTask, listBlockerOptions, listComments, listSubtasks, listTeam } from '@/lib/queries'
 
 export async function generateMetadata({ params }) {
   const { id } = await params
@@ -44,7 +44,7 @@ export default async function TaskPage({ params }) {
   const [subtasks, comments, users, blockers] = await Promise.all([
     listSubtasks(id),
     listComments(id),
-    listUsers(),
+    listTeam(),
     task.project_id ? listBlockerOptions(task.project_id, id) : [],
   ])
 

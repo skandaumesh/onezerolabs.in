@@ -528,4 +528,56 @@ export const migrations = [
       CREATE INDEX content_steps_post_idx ON content_steps (post_id, position);
     `,
   },
+  {
+    version: 17,
+    sql: `
+      -- The team workspace. Founders keep the whole OS; employees get only their
+      -- own work at /team. Everyone already here is a founder.
+      ALTER TABLE users ADD COLUMN role text NOT NULL DEFAULT 'founder' CHECK (role IN ('founder', 'employee'));
+      ALTER TABLE users ADD COLUMN active boolean NOT NULL DEFAULT true;
+      ALTER TABLE users ADD COLUMN job_title text;
+      -- An invited employee has no password until they open their invite and choose one.
+      ALTER TABLE users ALTER COLUMN password_hash DROP NOT NULL;
+      ALTER TABLE users ADD CONSTRAINT founders_have_passwords CHECK (role = 'employee' OR password_hash IS NOT NULL);
+
+      -- A one-time link for an employee to set their own password. Only a hash of
+      -- the token is kept, so this table cannot be used to sign in.
+      CREATE TABLE invites (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        token_hash text NOT NULL UNIQUE,
+        expires_at timestamptz NOT NULL,
+        used_at    timestamptz,
+        created_by uuid REFERENCES users (id) ON DELETE SET NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE INDEX invites_user_idx ON invites (user_id);
+
+      -- Who works on which project. An employee sees only these projects.
+      CREATE TABLE project_members (
+        project_id uuid NOT NULL REFERENCES projects (id) ON DELETE CASCADE,
+        user_id    uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        added_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+        added_at   timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (project_id, user_id)
+      );
+      CREATE INDEX project_members_user_idx ON project_members (user_id);
+
+      -- A document can belong to one person (their letters, their notes) or to
+      -- one project (its documentation), instead of a folder.
+      ALTER TABLE documents ADD COLUMN person_id uuid REFERENCES users (id) ON DELETE CASCADE;
+      ALTER TABLE documents ADD COLUMN project_id uuid REFERENCES projects (id) ON DELETE CASCADE;
+      ALTER TABLE documents ADD CONSTRAINT document_has_one_home
+        CHECK (num_nonnulls(folder_id, person_id, project_id) <= 1);
+      DROP INDEX documents_name_idx;
+      CREATE UNIQUE INDEX documents_name_idx ON documents (
+        COALESCE(folder_id, '00000000-0000-0000-0000-000000000000'::uuid),
+        COALESCE(person_id, '00000000-0000-0000-0000-000000000000'::uuid),
+        COALESCE(project_id, '00000000-0000-0000-0000-000000000000'::uuid),
+        lower(name)
+      );
+      CREATE INDEX documents_person_idx ON documents (person_id) WHERE person_id IS NOT NULL;
+      CREATE INDEX documents_project_idx ON documents (project_id) WHERE project_id IS NOT NULL;
+    `,
+  },
 ]

@@ -57,9 +57,9 @@ export function AppBridge() {
 }
 
 /** Marks every notice read once the list has been seen. */
-export function MarkRead({ unread }) {
+export function MarkRead({ unread, action = markNotificationsRead }) {
   useEffect(() => {
-    if (unread > 0) startTransition(() => markNotificationsRead())
-  }, [unread])
+    if (unread > 0) startTransition(() => action())
+  }, [unread, action])
   return null
 }

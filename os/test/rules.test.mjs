@@ -38,7 +38,11 @@ describe('sessions', () => {
 describe('server actions', () => {
   // Actions are public POST endpoints that the proxy lets through, so this check
   // is the only thing standing between the internet and the data.
-  const PUBLIC_ACTIONS = new Set(['signIn', 'signOut'])
+  // Accepting an invite is public like signing in: the token is the only thing that counts.
+  const PUBLIC_ACTIONS = new Set(['signIn', 'signOut', 'acceptInvite'])
+  // The team workspace is the only place an employee's session is accepted.
+  // Everywhere else requireUser() turns employees away, founders only.
+  const MEMBER_FILES = new Set(['team.js'])
   const dir = new URL('../lib/actions/', import.meta.url)
 
   for (const file of readdirSync(dir)) {
@@ -46,11 +50,19 @@ describe('server actions', () => {
       const source = readFileSync(new URL(file, dir), 'utf8')
       const actions = [...source.matchAll(/export async function (\w+)\([^)]*\) \{\n(.*)/g)]
       assert.ok(actions.length > 0)
+      const guard = MEMBER_FILES.has(file) ? /await requireMember\(\)/ : /await requireUser\(\)/
       for (const [, name, firstLine] of actions) {
-        if (!PUBLIC_ACTIONS.has(name)) assert.match(firstLine, /await requireUser\(\)/, name)
+        if (!PUBLIC_ACTIONS.has(name)) assert.match(firstLine, guard, name)
       }
     })
   }
+
+  test('only the team workspace accepts an employee', () => {
+    for (const file of readdirSync(dir)) {
+      if (MEMBER_FILES.has(file)) continue
+      assert.doesNotMatch(readFileSync(new URL(file, dir), 'utf8'), /requireMember/, file)
+    }
+  })
 })
 
 describe('passwords', () => {

@@ -7,7 +7,13 @@ import { whenText } from '@/lib/parse-task.mjs'
 import { pushTo } from '@/lib/push.mjs'
 import { assignmentNotices } from '@/lib/reminders.mjs'
 
-const allUserIds = async () => (await sql('SELECT id FROM users')).map((u) => u.id)
+const allUserIds = async () => (await sql('SELECT id FROM users WHERE active')).map((u) => u.id)
+
+/** The founders: who "both" means, for a task, a meeting or an event. Never employees. */
+const founders = () => sql(`SELECT id, name FROM users WHERE role = 'founder'`)
+
+/** Where a notice about a task takes someone: their own workspace for an employee. */
+const taskUrl = (task, role) => (role === 'employee' ? `/team/tasks/${task.id}` : `/tasks/${task.id}`)
 
 /**
  * After a task is added or changed: tells anyone newly given it, in the app and
@@ -15,8 +21,14 @@ const allUserIds = async () => (await sql('SELECT id FROM users')).map((u) => u.
  * the response, so saving never waits on Google.
  */
 export async function taskChanged(actor, task, before = null) {
-  const users = await sql('SELECT id, name FROM users')
-  const notices = task ? assignmentNotices({ actor, task, before, users }) : []
+  const people = await sql('SELECT id, role FROM users WHERE active')
+  const roles = new Map(people.map((p) => [p.id, p.role]))
+  // Only the founders are "both"; an employee hears only about a task given to them.
+  const notices = task
+    ? assignmentNotices({ actor, task, before, users: await founders() })
+        .filter((n) => roles.has(n.userId))
+        .map((n) => ({ ...n, url: taskUrl(task, roles.get(n.userId)) }))
+    : []
   const body = task ? [task.title, whenText(task.due_date, task.due_time, todayIST()), task.meet_link ? 'Google Meet' : null].filter(Boolean).join(' · ') : null
 
   const saved = []
@@ -30,7 +42,7 @@ export async function taskChanged(actor, task, before = null) {
 
   after(async () => {
     for (const n of saved) await pushTo([n.userId], { type: 'notify', id: n.id, title: n.title, body: body ?? '', url: n.url })
-    await pushTo(users.map((u) => u.id), { type: 'sync' })
+    await pushTo(people.map((u) => u.id), { type: 'sync' })
   })
 }
 
@@ -46,7 +58,8 @@ export async function tasksMoved() {
  */
 export async function eventChanged(actor, event, isNew) {
   const today = todayIST()
-  const users = await sql('SELECT id, name FROM users')
+  // Events are the founders' own: employees are never told about them.
+  const users = await founders()
   const saved = []
   if (isNew && event && event.happened_on >= today) {
     const when = whenText(event.happened_on, event.start_time, today)

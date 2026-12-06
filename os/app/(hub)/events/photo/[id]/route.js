@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getUser } from '@/lib/auth'
+import { getUser, isFounder } from '@/lib/auth'
 import { isUuid } from '@/lib/forms'
 import { getEventPhoto } from '@/lib/queries'
 
@@ -9,7 +9,9 @@ import { getEventPhoto } from '@/lib/queries'
  * stored, so the browser may keep it, privately, for as long as it likes.
  */
 export async function GET(request, { params }) {
-  if (!(await getUser())) return NextResponse.redirect(new URL('/login', request.url))
+  // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
+  const user = await getUser()
+  if (!isFounder(user)) return NextResponse.redirect(new URL(user ? '/team' : '/login', request.url))
 
   const { id } = await params
   const photo = isUuid(id) ? await getEventPhoto(id, new URL(request.url).searchParams.has('small')) : null

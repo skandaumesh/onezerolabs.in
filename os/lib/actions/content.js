@@ -129,7 +129,8 @@ export async function importContentPlan(_prev, form) {
   const user = await requireUser()
   const start = text(form, 'start')
   if (!start || !isValidDay(start)) return { error: 'Choose the date of Day 1.' }
-  const users = await sql('SELECT id, name FROM users')
+  // The content calendar is the founders' own: a plan's owners can only be founders.
+  const users = await sql(`SELECT id, name FROM users WHERE role = 'founder'`)
   const { posts } = parsePlan(text(form, 'plan') ?? '', users, start)
   if (!posts.length) return { error: 'No posts found. Paste rows of Day, Format, Owner and Topic, one per line.' }
   if (posts.length > MAX_IMPORT) return { error: `That’s ${posts.length} posts. Import up to ${MAX_IMPORT} at a time.` }

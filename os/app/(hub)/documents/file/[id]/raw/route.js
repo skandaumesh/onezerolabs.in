@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getUser } from '@/lib/auth'
+import { getUser, isFounder } from '@/lib/auth'
 import { contentDisposition, typeOfMime } from '@/lib/documents.mjs'
 import { isUuid } from '@/lib/forms'
 import { getDocumentFile } from '@/lib/queries'
@@ -11,7 +11,9 @@ import { getDocumentFile } from '@/lib/queries'
  * ?download, saves as a file, so nothing uploaded can run as part of the app.
  */
 export async function GET(request, { params }) {
-  if (!(await getUser())) return NextResponse.redirect(new URL('/login', request.url))
+  // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
+  const user = await getUser()
+  if (!isFounder(user)) return NextResponse.redirect(new URL(user ? '/team' : '/login', request.url))
 
   const { id } = await params
   const file = isUuid(id) ? await getDocumentFile(id) : null

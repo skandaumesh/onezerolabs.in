@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
-import { getUser } from '@/lib/auth'
+import { getUser, isFounder } from '@/lib/auth'
 import { isUuid } from '@/lib/forms'
 import { pdfFonts, renderInvoicePdf } from '@/lib/invoice-pdf.mjs'
 import { getInvoice, getSettings, listInvoiceItems } from '@/lib/queries'
@@ -11,7 +11,9 @@ import { getInvoice, getSettings, listInvoiceItems } from '@/lib/queries'
  * check, so it confirms the session itself.
  */
 export async function GET(request, { params }) {
-  if (!(await getUser())) return NextResponse.redirect(new URL('/login', request.url))
+  // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
+  const user = await getUser()
+  if (!isFounder(user)) return NextResponse.redirect(new URL(user ? '/team' : '/login', request.url))
 
   const { id } = await params
   const invoice = isUuid(id) ? await getInvoice(id) : null

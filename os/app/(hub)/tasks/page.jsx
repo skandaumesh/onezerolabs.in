@@ -5,7 +5,7 @@ import { BUTTON_PRIMARY, Card, Empty, PageHeader, Tabs } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
 import { addDays, todayIST } from '@/lib/dates.mjs'
 import { isUuid } from '@/lib/forms'
-import { listDoneTasks, listOpenTasks, listProjectOptions, listUsers } from '@/lib/queries'
+import { listDoneTasks, listOpenTasks, listProjectOptions, listTeam } from '@/lib/queries'
 
 export const metadata = { title: 'Tasks' }
 
@@ -34,7 +34,7 @@ export default async function TasksPage({ searchParams }) {
   const bothOnly = who === 'both'
 
   const [users, projects, tasks] = await Promise.all([
-    listUsers(),
+    listTeam(),
     listProjectOptions(),
     show === 'done' ? listDoneTasks(assigneeId, bothOnly) : listOpenTasks(assigneeId, bothOnly),
   ])

@@ -4,14 +4,22 @@ import { sql } from '@/lib/db.mjs'
 import { avatarVersion } from '@/lib/avatar.mjs'
 import { addDays, todayIST } from '@/lib/dates.mjs'
 
-export const listUsers = () => sql(`SELECT u.id, u.name, ${avatarVersion()} AS avatar_v FROM users u ORDER BY u.name`)
+/**
+ * The founders. Everything that means "both of us" (Bank, Content, events, a task
+ * or goal for both) is built from this list, so employees never appear in it.
+ */
+export const listUsers = () => sql(`SELECT u.id, u.name, ${avatarVersion()} AS avatar_v FROM users u WHERE u.role = 'founder' ORDER BY u.name`)
+
+/** Everyone active, founders first: who a task or goal can be given to. */
+export const listTeam = () =>
+  sql(`SELECT u.id, u.name, u.role, u.job_title, ${avatarVersion()} AS avatar_v FROM users u WHERE u.active ORDER BY u.role = 'employee', u.name`)
 
 // --- tasks -------------------------------------------------------------------
 
 const TASK_SELECT = `
   SELECT t.id, t.title, t.notes, t.priority, t.due_date, to_char(t.due_time, 'HH24:MI') AS due_time, t.done_at, t.approval, t.recurrence,
-         t.project_id, t.blocked_by, t.assignee_id, t.for_both, t.meet_link,
-         CASE WHEN t.for_both THEN 'Both' ELSE u.name END AS assignee_name,
+         t.project_id, t.blocked_by, t.assignee_id, t.for_both, t.meet_link, t.created_by,
+         CASE WHEN t.for_both THEN 'Both' ELSE u.name END AS assignee_name, cr.name AS created_by_name,
          p.name AS project_name,
          c.id AS company_id, c.name AS company_name,
          b.title AS blocker_title,
@@ -20,6 +28,7 @@ const TASK_SELECT = `
          (SELECT count(*)::int FROM subtasks s WHERE s.task_id = t.id AND s.done) AS subtask_done
   FROM tasks t
   LEFT JOIN users u ON u.id = t.assignee_id
+  LEFT JOIN users cr ON cr.id = t.created_by
   LEFT JOIN projects p ON p.id = t.project_id
   LEFT JOIN companies c ON c.id = p.company_id
   LEFT JOIN tasks b ON b.id = t.blocked_by`
@@ -245,7 +254,7 @@ export const getOverview = async (userId, today) => {
 // --- documents ---------------------------------------------------------------
 
 const DOCUMENT_SELECT = `
-  SELECT d.id, d.name, d.mime, d.size, d.created_at, d.folder_id, d.company_id,
+  SELECT d.id, d.name, d.mime, d.size, d.created_at, d.folder_id, d.company_id, d.person_id, d.project_id, d.uploaded_by,
          f.name AS folder_name, c.name AS company_name, u.name AS uploaded_by_name
   FROM documents d
   LEFT JOIN folders f ON f.id = d.folder_id
@@ -280,7 +289,11 @@ export const listFolders = (parentId) =>
   )
 
 export const listDocuments = (folderId) =>
-  sql(`${DOCUMENT_SELECT} WHERE d.folder_id IS NOT DISTINCT FROM $1::uuid ORDER BY lower(d.name)`, [folderId])
+  sql(
+    // A person's or a project's documents live on that person's or project's page, not at the top of Documents.
+    `${DOCUMENT_SELECT} WHERE d.folder_id IS NOT DISTINCT FROM $1::uuid AND d.person_id IS NULL AND d.project_id IS NULL ORDER BY lower(d.name)`,
+    [folderId]
+  )
 
 export const listCompanyDocuments = (companyId) =>
   sql(`${DOCUMENT_SELECT} WHERE d.company_id = $1 ORDER BY lower(d.name)`, [companyId])
@@ -348,7 +361,7 @@ export const listBankEntries = () =>
 // --- goals -------------------------------------------------------------------
 
 const GOAL_SELECT = `
-  SELECT g.id, g.title, g.period, g.starts_on, g.repeats, g.stopped_on, g.owner_id, g.for_both,
+  SELECT g.id, g.title, g.period, g.starts_on, g.repeats, g.stopped_on, g.owner_id, g.for_both, g.created_by,
          g.target::float8 AS target, g.unit,
          CASE WHEN g.for_both THEN 'Both' ELSE u.name END AS owner_name,
          COALESCE(p.value, 0)::float8 AS value, COALESCE(p.done, false) AS done
@@ -474,3 +487,101 @@ export const listContentToRemind = (days) =>
      WHERE done_at IS NULL AND post_date BETWEEN $1::date AND $1::date + $2::int`,
     [todayIST(), days]
   )
+
+// --- team workspace ----------------------------------------------------------
+//
+// Everything an employee sees comes through these, and each one is scoped to
+// them. A task or goal "for both" belongs to the founders and never shows here.
+
+/** Everyone, for the founders' Team page, with how each person's work stands. */
+export const listMembers = (today) =>
+  sql(
+    `SELECT u.id, u.name, u.email, u.role, u.job_title, u.active, (u.password_hash IS NOT NULL) AS joined, ${avatarVersion()} AS avatar_v,
+            (SELECT count(*)::int FROM tasks t WHERE t.assignee_id = u.id AND t.done_at IS NULL) AS open_tasks,
+            (SELECT count(*)::int FROM tasks t WHERE t.assignee_id = u.id AND t.done_at IS NULL AND t.due_date < $1) AS overdue_tasks
+     FROM users u ORDER BY u.role, u.active DESC, u.name`,
+    [today]
+  )
+
+export const getMember = async (id) =>
+  (
+    await sql(
+      `SELECT u.id, u.name, u.email, u.role, u.job_title, u.active, (u.password_hash IS NOT NULL) AS joined, ${avatarVersion()} AS avatar_v
+       FROM users u WHERE u.id = $1`,
+      [id]
+    )
+  )[0] || null
+
+/** The projects someone works on, by id, as a subquery on $1. */
+const MY_PROJECTS = `(SELECT project_id FROM project_members WHERE user_id = $1::uuid)`
+
+/** A task an employee may see: theirs, one they gave, or one in a project they work on. */
+const MEMBER_TASK = `NOT t.for_both AND (t.assignee_id = $1::uuid OR t.created_by = $1::uuid OR t.project_id IN ${MY_PROJECTS})`
+
+/**
+ * An employee's task list: "mine" (given to them), "given" (ones they gave
+ * someone else, still open) or "done" (either kind, finished).
+ */
+export const listMyTasks = (userId, view = 'mine') => {
+  if (view === 'done') {
+    return sql(
+      `${TASK_SELECT} WHERE t.done_at IS NOT NULL AND NOT t.for_both AND (t.assignee_id = $1::uuid OR t.created_by = $1::uuid)
+       ORDER BY t.done_at DESC LIMIT 100`,
+      [userId]
+    )
+  }
+  const whose = view === 'given' ? 't.created_by = $1::uuid AND t.assignee_id IS DISTINCT FROM $1::uuid' : 't.assignee_id = $1::uuid'
+  return sql(`${TASK_SELECT} WHERE t.done_at IS NULL AND NOT t.for_both AND ${whose} ${TASK_ORDER}`, [userId])
+}
+
+export const getMemberTask = async (id, userId) => (await sql(`${TASK_SELECT} WHERE t.id = $2 AND ${MEMBER_TASK}`, [userId, id]))[0] || null
+
+export const listMyProjects = (userId) =>
+  sql(`${PROJECT_SELECT} WHERE p.id IN ${MY_PROJECTS} ORDER BY p.status = 'done', p.due_date NULLS LAST, p.created_at DESC`, [userId])
+
+export const getMemberProject = async (id, userId) => (await sql(`${PROJECT_SELECT} WHERE p.id = $2 AND p.id IN ${MY_PROJECTS}`, [userId, id]))[0] || null
+
+/** A project's tasks as its members see them: everything but the founders' tasks for both. */
+export const listMemberProjectTasks = (projectId) =>
+  sql(`${TASK_SELECT} WHERE t.project_id = $1 AND NOT t.for_both ORDER BY t.done_at IS NOT NULL, t.created_at`, [projectId])
+
+export const listProjectMembers = (projectId) =>
+  sql(
+    `SELECT u.id, u.name, u.job_title, u.active, ${avatarVersion()} AS avatar_v
+     FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1 ORDER BY u.name`,
+    [projectId]
+  )
+
+/** Open projects an employee can file a task or a document under. */
+export const listMyProjectOptions = (userId) =>
+  sql(
+    `SELECT p.id, p.name, c.name AS company_name FROM projects p JOIN companies c ON c.id = p.company_id
+     WHERE p.status <> 'done' AND p.id IN ${MY_PROJECTS} ORDER BY c.name, p.name`,
+    [userId]
+  )
+
+/** One person's goals for one period: only goals that are theirs. */
+export const listMyGoals = (userId, period, start) =>
+  sql(`${GOAL_SELECT} WHERE ${GOAL_IN_PERIOD} AND g.owner_id = $3 ORDER BY g.created_at`, [period, start, userId])
+
+export const getMyGoalInPeriod = async (id, period, start, userId) =>
+  (await sql(`${GOAL_SELECT} WHERE g.id = $3 AND g.owner_id = $4 AND ${GOAL_IN_PERIOD}`, [period, start, id, userId]))[0] || null
+
+/** A person's own documents: letters the founders gave them, and notes they keep. */
+export const listPersonDocuments = (personId) => sql(`${DOCUMENT_SELECT} WHERE d.person_id = $1 ORDER BY d.created_at DESC`, [personId])
+
+/** A project's documentation. */
+export const listProjectDocuments = (projectId) => sql(`${DOCUMENT_SELECT} WHERE d.project_id = $1 ORDER BY d.created_at DESC`, [projectId])
+
+/** A document an employee may open: their own, or one in a project they work on. */
+const MEMBER_DOCUMENT = `(d.person_id = $1::uuid OR d.project_id IN ${MY_PROJECTS})`
+
+export const getMemberDocument = async (id, userId) => (await sql(`${DOCUMENT_SELECT} WHERE d.id = $2 AND ${MEMBER_DOCUMENT}`, [userId, id]))[0] || null
+
+export const getMemberDocumentFile = async (id, userId) =>
+  (
+    await sql(
+      `SELECT d.name, d.mime, f.data FROM documents d JOIN document_files f ON f.document_id = d.id WHERE d.id = $2 AND ${MEMBER_DOCUMENT}`,
+      [userId, id]
+    )
+  )[0] || null

@@ -16,7 +16,8 @@ const PendingContext = createContext(false)
  * It calls the action from onSubmit rather than through <form action>, because
  * React resets a form after an action prop completes. That would wipe what was
  * typed whenever validation failed. On success, `reset` clears the form for
- * adding another, `success` shows in a banner, and `closeOnSuccess` closes its sheet.
+ * adding another, `success` shows in a banner (or the action's own `banner`), and
+ * `closeOnSuccess` closes its sheet.
  */
 export function ActionForm({ action, reset = false, closeOnSuccess = false, success, errorTitle = 'Couldn’t Save', className, children, ...rest }) {
   const [state, run, pending] = useActionState(action, null)
@@ -26,7 +27,9 @@ export function ActionForm({ action, reset = false, closeOnSuccess = false, succ
   useEffect(() => {
     if (!state?.ok) return
     announceSaved()
-    if (success) showBanner(success)
+    // The action can say what happened, which stays right even if the page
+    // has already re-rendered the form with different text.
+    if (state.banner ?? success) showBanner(state.banner ?? success)
     if (closeOnSuccess) sheet?.close()
     if (reset) {
       formRef.current?.reset()
@@ -51,9 +54,9 @@ export function ActionForm({ action, reset = false, closeOnSuccess = false, succ
             {state.error}
           </p>
         )}
-        {state?.ok && success && (
+        {state?.ok && (state.banner ?? success) && (
           <p role="status" className="sr-only">
-            {success}
+            {state.banner ?? success}
           </p>
         )}
       </form>

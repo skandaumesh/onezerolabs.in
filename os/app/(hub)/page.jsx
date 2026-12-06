@@ -140,6 +140,7 @@ export default async function OverviewPage() {
           title="Events"
           detail={nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events'}
         />
+        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
