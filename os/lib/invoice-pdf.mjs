@@ -4,6 +4,7 @@
  * below them and how to pay anchored to the foot.
  */
 
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { amountInWords, invoiceTotals, lineAmount } from './invoice.mjs'
 
@@ -20,14 +21,27 @@ const FLOWING_FOOT = 40
 const WIDTH = PAGE.width - SIDE * 2
 const COLUMNS = ['*', 40, 86, 96]
 
-const FONT_DIR = ['node_modules', 'pdfmake', 'fonts', 'Roboto']
+/**
+ * Roboto ships with pdfmake and includes ₹. Each file is read here by a fixed path:
+ * hosting copies only the files the build can see being read, and a path pieced
+ * together from parts left the fonts behind, so every invoice failed once deployed.
+ * The data goes into pdfmake's in-memory files under these names, so pdfmake never
+ * opens a file itself.
+ */
+export const PDF_FONTS = {
+  Roboto: { normal: 'Roboto-Regular.ttf', bold: 'Roboto-Medium.ttf', italics: 'Roboto-Italic.ttf', bolditalics: 'Roboto-MediumItalic.ttf' },
+}
 
-/** Roboto ships with pdfmake and includes ₹. Absolute paths, so it works from any folder. */
-export const pdfFonts = (root = process.cwd()) => {
-  const file = (name) => path.join(root, ...FONT_DIR, `Roboto-${name}.ttf`)
-  return {
-    Roboto: { normal: file('Regular'), bold: file('Medium'), italics: file('Italic'), bolditalics: file('MediumItalic') },
-  }
+export const loadPdfFonts = async (pdfmake) => {
+  const files = await Promise.all([
+    readFile(path.join(process.cwd(), 'node_modules', 'pdfmake', 'fonts', 'Roboto', 'Roboto-Regular.ttf')),
+    readFile(path.join(process.cwd(), 'node_modules', 'pdfmake', 'fonts', 'Roboto', 'Roboto-Medium.ttf')),
+    readFile(path.join(process.cwd(), 'node_modules', 'pdfmake', 'fonts', 'Roboto', 'Roboto-Italic.ttf')),
+    readFile(path.join(process.cwd(), 'node_modules', 'pdfmake', 'fonts', 'Roboto', 'Roboto-MediumItalic.ttf')),
+  ])
+  const { normal, bold, italics, bolditalics } = PDF_FONTS.Roboto
+  ;[normal, bold, italics, bolditalics].forEach((name, i) => pdfmake.virtualfs.writeFileSync(name, files[i]))
+  pdfmake.setFonts(PDF_FONTS)
 }
 
 const money = (amount) =>

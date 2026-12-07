@@ -3,7 +3,7 @@ import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { getUser, isFounder } from '@/lib/auth'
 import { isUuid } from '@/lib/forms'
-import { pdfFonts, renderInvoicePdf } from '@/lib/invoice-pdf.mjs'
+import { loadPdfFonts, renderInvoicePdf } from '@/lib/invoice-pdf.mjs'
 import { getInvoice, getSettings, listInvoiceItems } from '@/lib/queries'
 
 /**
@@ -20,20 +20,19 @@ export async function GET(request, { params }) {
   const invoice = isUuid(id) ? await getInvoice(id) : null
   if (!invoice) return new NextResponse('Not found', { status: 404 })
 
+  const { default: pdfmakeModule } = await import('pdfmake/js/index.js')
+  const pdfmake = pdfmakeModule.default || pdfmakeModule
+
   const [items, settings, logoFile] = await Promise.all([
     listInvoiceItems(id),
     getSettings(),
     readFile(path.join(process.cwd(), 'public', 'logo-print.png')).catch(() => null),
+    loadPdfFonts(pdfmake),
   ])
 
-  const { default: pdfmakeModule } = await import('pdfmake/js/index.js')
-  const pdfmake = pdfmakeModule.default || pdfmakeModule
-  const fontFiles = pdfFonts()
-  pdfmake.setFonts(fontFiles)
-  // A document has no need to fetch anything or read any file but its own fonts.
+  // The fonts and logo arrive as data, so a document never fetches anything or opens a file.
   pdfmake.setUrlAccessPolicy(() => false)
-  const allowed = new Set(Object.values(fontFiles.Roboto))
-  pdfmake.setLocalAccessPolicy((file) => allowed.has(file))
+  pdfmake.setLocalAccessPolicy(() => false)
 
   const logo = logoFile ? `data:image/png;base64,${logoFile.toString('base64')}` : null
   const buffer = await renderInvoicePdf(pdfmake, { invoice, items, settings, logo })
