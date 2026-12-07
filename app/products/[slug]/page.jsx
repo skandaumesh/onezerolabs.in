@@ -2,7 +2,7 @@
 
 import { notFound } from 'next/navigation'
 import { motion } from 'framer-motion'
-import { useRef, useState, useEffect } from 'react'
+import { use, useRef, useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { productsData } from '@/data/productsData'
 import ServiceCta from '@/components/ServiceCta'
@@ -10,7 +10,8 @@ import SaameProduct from '@/components/SaameProduct'
 import { Band, BODY, EYEBROW, GlassCard, HEADING, INK, MUTED, SkyHero } from '@/components/ui/light-kit'
 
 export default function ProductPage({ params }) {
-  const data = productsData[params.slug];
+  const { slug } = use(params);
+  const data = productsData[slug];
   const scrollRef = useRef(null);
   const dragMoved = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
@@ -40,7 +41,7 @@ export default function ProductPage({ params }) {
 
   /* SAAME has its own page, built from components/SaameProduct.jsx. Every
      other product uses the template below. */
-  if (params.slug === 'saame') {
+  if (slug === 'saame') {
     return <SaameProduct />;
   }
 

@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { use } from 'react'
 import { notFound } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { servicesData } from '@/data/servicesData'
@@ -9,7 +9,7 @@ import ServiceCta from '@/components/ServiceCta'
 import { Band, BODY, EYEBROW, GlassCard, HEADING, INK, SkyHero } from '@/components/ui/light-kit'
 
 export default function ServicePage({ params }) {
-  const slug = params.slug
+  const { slug } = use(params)
   const data = servicesData[slug]
 
   if (!data) {

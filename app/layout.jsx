@@ -214,7 +214,7 @@ const siteSchema = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en-IN" suppressHydrationWarning>
+    <html lang="en-IN" suppressHydrationWarning data-scroll-behavior="smooth">
       <head>
         <JsonLd data={siteSchema} />
       </head>

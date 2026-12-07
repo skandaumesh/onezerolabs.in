@@ -1,5 +1,6 @@
 'use client'
 
+import { use } from 'react'
 import { notFound } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { solutionsData } from '@/data/solutionsData'
@@ -7,7 +8,8 @@ import ServiceCta from '@/components/ServiceCta'
 import { Band, BODY, EYEBROW, GlassCard, HEADING, INK, MUTED, SkyHero } from '@/components/ui/light-kit'
 
 export default function SolutionPage({ params }) {
-  const data = solutionsData[params.slug];
+  const { slug } = use(params);
+  const data = solutionsData[slug];
 
   if (!data) {
     notFound();
