@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, CircleUser, Clapperboard, Files, FolderKanban, Images, IndianRupee, Landmark, LayoutDashboard, ListChecks, ReceiptText, Target, Users, UsersRound } from 'lucide-react'
+import { Bell, CircleUser, Clapperboard, Files, FolderKanban, Images, IndianRupee, Landmark, LayoutDashboard, ListChecks, NotebookPen, ReceiptText, Target, Users, UsersRound } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { Avatar } from '@/components/ui'
 
@@ -23,6 +23,8 @@ const REVENUE = { href: '/revenue', label: 'Revenue', icon: IndianRupee }
 const INVOICES = { href: '/invoices', label: 'Invoices', icon: ReceiptText }
 const BANK = { href: '/bank', label: 'Bank', icon: Landmark }
 const DOCUMENTS = { href: '/documents', label: 'Documents', icon: Files }
+// Written together, live, with whoever is invited.
+const DOCS = { href: '/docs', label: 'Docs', icon: NotebookPen }
 const EVENTS = { href: '/events', label: 'Events', icon: Images }
 const CONTENT = { href: '/content', label: 'Content', icon: Clapperboard }
 
@@ -64,7 +66,7 @@ export function SidebarNav({ userName, userPhoto = null, unread = 0 }) {
   return (
     <MotionConfig reducedMotion="user">
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 px-3 pb-3">
-        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1), GOALS, TEAM, CONTENT, REVENUE, INVOICES, BANK, DOCUMENTS, EVENTS].map(({ href, label, icon: Icon }) => {
+        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1), GOALS, TEAM, DOCS, CONTENT, REVENUE, INVOICES, BANK, DOCUMENTS, EVENTS].map(({ href, label, icon: Icon }) => {
           const active = isActive(href)
           return (
             <Link

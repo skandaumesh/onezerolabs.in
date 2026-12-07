@@ -11,7 +11,7 @@ import { getDocumentFile } from '@/lib/queries'
  * ?download, saves as a file, so nothing uploaded can run as part of the app.
  */
 export async function GET(request, { params }) {
-  // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
+  // Founders only: an employee's documents come through /team/files, which checks they may see each one.
   const user = await getUser()
   if (!isFounder(user)) return NextResponse.redirect(new URL(user ? '/team' : '/login', request.url))
 

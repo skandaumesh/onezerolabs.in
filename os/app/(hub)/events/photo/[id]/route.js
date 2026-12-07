@@ -9,7 +9,7 @@ import { getEventPhoto } from '@/lib/queries'
  * stored, so the browser may keep it, privately, for as long as it likes.
  */
 export async function GET(request, { params }) {
-  // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
+  // Founders only: an employee's documents come through /team/files, which checks they may see each one.
   const user = await getUser()
   if (!isFounder(user)) return NextResponse.redirect(new URL(user ? '/team' : '/login', request.url))
 

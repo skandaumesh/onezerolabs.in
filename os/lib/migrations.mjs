@@ -580,4 +580,34 @@ export const migrations = [
       CREATE INDEX documents_project_idx ON documents (project_id) WHERE project_id IS NOT NULL;
     `,
   },
+  {
+    version: 18,
+    sql: `
+      -- Docs: pages written together, live. The text itself lives in Liveblocks
+      -- while people type; this row keeps the title, a preview for the list, and
+      -- a copy of the content, saved as people write, so nothing depends on
+      -- Liveblocks to list docs or to read one back.
+      CREATE TABLE docs (
+        id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        title      text NOT NULL DEFAULT '',
+        preview    text NOT NULL DEFAULT '',
+        content    jsonb,
+        created_by uuid REFERENCES users (id) ON DELETE SET NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        updated_by uuid REFERENCES users (id) ON DELETE SET NULL,
+        updated_at timestamptz NOT NULL DEFAULT now()
+      );
+
+      -- Who may open a doc. Only the people invited, founders included: a doc
+      -- is not shared with anyone just for being a founder.
+      CREATE TABLE doc_members (
+        doc_id   uuid NOT NULL REFERENCES docs (id) ON DELETE CASCADE,
+        user_id  uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        added_by uuid REFERENCES users (id) ON DELETE SET NULL,
+        added_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (doc_id, user_id)
+      );
+      CREATE INDEX doc_members_user_idx ON doc_members (user_id);
+    `,
+  },
 ]

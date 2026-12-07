@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, FileText, FolderKanban, ListChecks, Sun, Target } from 'lucide-react'
+import { Bell, Files, FolderKanban, ListChecks, NotebookPen, Sun, Target } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { Avatar } from '@/components/ui'
 
@@ -14,23 +14,29 @@ const ITEMS = [
   { href: '/team/tasks', label: 'Tasks', icon: ListChecks },
   { href: '/team/goals', label: 'Goals', icon: Target },
   { href: '/team/projects', label: 'Projects', icon: FolderKanban },
-  { href: '/team/docs', label: 'Docs', icon: FileText },
+  // On a phone, Docs is also the tab for Files: the two switch at the top of the page.
+  { href: '/team/docs', label: 'Docs', icon: NotebookPen, also: '/team/files' },
 ]
+// Only in the sidebar on a computer, which has room for it.
+const FILES = { href: '/team/files', label: 'Files', icon: Files }
 const NOTIFICATIONS = { href: '/team/notifications', label: 'Notifications', icon: Bell }
 const PROFILE = '/team/profile'
 
 const isCurrent = (href, pathname) => (href === '/team' ? pathname === '/team' : pathname.startsWith(href))
 
-/** The tapped item lights up at once, before the page arrives. */
-function useActiveItem() {
+/** The tapped item lights up at once, before the page arrives. `also` lights an item for a second place too. */
+function useActiveItem(also = {}) {
   const pathname = usePathname()
   const [pending, setPending] = useState(null)
   useEffect(() => setPending(null), [pathname])
+  const current = (href) => isCurrent(href, pathname) || Boolean(also[href] && pathname.startsWith(also[href]))
   return {
-    isActive: (href) => (pending ? pending === href : isCurrent(href, pathname)),
-    onNavigate: (href) => !isCurrent(href, pathname) && setPending(href),
+    isActive: (href) => (pending ? pending === href || also[href] === pending : current(href)),
+    onNavigate: (href) => !current(href) && setPending(href),
   }
 }
+
+const TAB_ALSO = Object.fromEntries(ITEMS.filter((i) => i.also).map((i) => [i.href, i.also]))
 
 export function TeamSidebar({ userName, userPhoto = null, jobTitle = null, unread = 0 }) {
   const { isActive, onNavigate } = useActiveItem()
@@ -38,7 +44,7 @@ export function TeamSidebar({ userName, userPhoto = null, jobTitle = null, unrea
   return (
     <MotionConfig reducedMotion="user">
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 px-3 pb-3">
-        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1)].map(({ href, label, icon: Icon }) => {
+        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1), FILES].map(({ href, label, icon: Icon }) => {
           const active = isActive(href)
           return (
             <Link
@@ -90,7 +96,7 @@ export function TeamSidebar({ userName, userPhoto = null, jobTitle = null, unrea
 
 /** The phone's tab bar: five tabs, as in the OS. */
 export function TeamTabBar() {
-  const { isActive, onNavigate } = useActiveItem()
+  const { isActive, onNavigate } = useActiveItem(TAB_ALSO)
   return (
     <MotionConfig reducedMotion="user">
       <nav

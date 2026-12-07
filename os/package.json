@@ -11,8 +11,19 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.14",
+    "@liveblocks/client": "^3.25.2",
+    "@liveblocks/node": "^3.25.2",
+    "@liveblocks/react": "^3.25.2",
+    "@liveblocks/react-tiptap": "^3.25.2",
     "@neon/config": "^1.10.0",
     "@neon/env": "^1.6.8",
+    "@tiptap/core": "^3.35.1",
+    "@tiptap/extension-list": "^3.35.1",
+    "@tiptap/extensions": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
+    "@tiptap/suggestion": "^3.35.1",
     "lucide-react": "^1.67.0",
     "motion": "^14.9.0",
     "next": "^16.5.0",
@@ -21,7 +32,8 @@
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "autoprefixer": "^10.6.2",

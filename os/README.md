@@ -63,6 +63,16 @@ Agreements, quotations and other files, in folders that nest like the Files app.
 - **Other files:** images show on their page. Everything else downloads, so nothing uploaded can run inside the app. `/documents/file/[id]/raw` checks the session itself.
 - **Safety:** a folder can only be deleted once it is empty, and uploading the same file twice into a folder is ignored. Every upload, rename, move and delete is in the file's history.
 
+## Docs
+
+Pages written together, live, like Google Docs: start one, invite founders or employees, and everyone in it sees the others' words and cursors as they type. Founders find it in the sidebar and on Overview; employees in their Docs tab, which shares the phone tab with Files.
+
+- **Who can open a doc:** only the people in it. Being a founder opens nothing by itself. Anyone in a doc can invite more people, and each one is notified. Only the person who started it can take people off or delete it; everyone else can leave.
+- **Live typing:** through [Liveblocks](https://liveblocks.io), so the text is also kept on their servers. Set `LIVEBLOCKS_SECRET_KEY` (see `.env.example`). The editor gets a token from `/api/liveblocks-auth`, which only lets a signed-in person into a doc they are in. Without the key, docs can still be listed, shared and deleted, but not written in.
+- **The copy in the OS:** a moment after someone stops typing, the doc's title (its first line), a preview and its whole content are saved to `docs`. The list reads from there, and an empty room is filled back from it.
+- **Editor:** Tiptap (`components/docs/DocEditor.jsx`), with headings, bold, italic, strikethrough, lists, checklists and quotes. Each person's undo undoes only their own typing.
+- **Tidy:** a doc nobody typed in or was invited to is cleared away after an hour, as in Notes.
+
 ## Bank
 
 The company fund from the partners agreement: each partner pays 25% of what they earn from OneZeroLabs work into the company bank within 7 days, and every payment out needs both partners to agree. This page is the shared record the agreement asks for.
@@ -142,6 +152,7 @@ The interface follows Apple's interaction rules on both phone and desktop. New s
 | `app/(hub)/` | The signed-in pages |
 | `lib/actions/` | Everything that changes data. Each action checks the session itself. |
 | `lib/queries.js` | Everything that reads data |
+| `lib/docs.js` | Docs: who is in which, and the Liveblocks connection |
 | `lib/migrations.mjs` | The schema. Append a new entry to change it. |
 | `lib/db.mjs` | Connects to Postgres, or to the local database |
 | `proxy.js` | Sends anyone not signed in to `/login` |

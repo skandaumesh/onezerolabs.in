@@ -8,6 +8,7 @@ import { dueLabel, formatDay, hourIST, minutesIST, todayIST } from '@/lib/dates.
 import { formatINR, summariseIncome } from '@/lib/money.mjs'
 import { withBalance } from '@/lib/invoice.mjs'
 import { formatBytes } from '@/lib/documents.mjs'
+import { listMyDocs } from '@/lib/docs'
 import { summariseBank } from '@/lib/bank.mjs'
 import { goalState, periodStart } from '@/lib/goals.mjs'
 import { isUpcoming } from '@/lib/events.mjs'
@@ -32,9 +33,9 @@ function Stat({ label, value, href, alert }) {
   )
 }
 
-function MoneyLink({ href, title, detail }) {
+function MoneyLink({ href, title, detail, className = '' }) {
   return (
-    <Link href={href} className="press card-surface flex items-center justify-between gap-2 rounded-card bg-surface p-4 md:px-5">
+    <Link href={href} className={`press card-surface flex items-center justify-between gap-2 rounded-card bg-surface p-4 md:px-5 ${className}`}>
       <span className="min-w-0">
         <span className="block text-headline text-ink">{title}</span>
         <span className="mt-0.5 block text-foot text-muted">{detail}</span>
@@ -62,7 +63,7 @@ function DateRow({ href, title, detail, due }) {
 export default async function OverviewPage() {
   const user = await requireUser()
   const today = todayIST()
-  const [o, income, invoiceRows, settings, files, earnings, bankEntries, users, dayGoals, weekGoals, events, content] = await Promise.all([
+  const [o, income, invoiceRows, settings, files, earnings, bankEntries, users, dayGoals, weekGoals, events, content, docs] = await Promise.all([
     getOverview(user.id, today),
     listIncome(),
     listInvoices(),
@@ -75,6 +76,7 @@ export default async function OverviewPage() {
     listGoals('week', periodStart('week', today)),
     listEvents(),
     listContentPosts(),
+    listMyDocs(user.id),
   ])
   const bank = summariseBank({ earnings, entries: bankEntries, users, today })
   const totals = summariseIncome(income)
@@ -132,15 +134,20 @@ export default async function OverviewPage() {
         />
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <MoneyLink href="/goals" title="Goals" detail={goalDetail || 'Daily, weekly, monthly, yearly'} />
+        <MoneyLink
+          href="/docs"
+          title="Docs"
+          detail={docs.length ? `${docs.length === 1 ? '1 doc' : `${docs.length} docs`}, written together` : 'Write ideas together'}
+        />
         <MoneyLink href="/content" title="Content" detail={contentDetail} />
         <MoneyLink
           href="/events"
           title="Events"
           detail={nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events'}
         />
-        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" />
+        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" className="col-span-2 lg:col-span-1" />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">

@@ -80,7 +80,7 @@ function Tile({ href, icon, name, lines, kind }) {
 const FOUNDER_FILE = (doc) => `/documents/file/${doc.id}`
 
 /** Where a file opens in the employees' workspace. */
-export const teamFile = (doc) => `/team/docs/${doc.id}`
+export const teamFile = (doc) => `/team/files/${doc.id}`
 
 /**
  * A card's worth of files, as big icons: an employee's documents, or a project's

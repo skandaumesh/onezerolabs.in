@@ -268,7 +268,7 @@ export async function deleteMyDocument(_prev, form) {
   if (!deleted) return { error: 'Only files you uploaded can be deleted.' }
   revalidatePath('/', 'layout')
   // Back to where the file was, as from a folder in Documents.
-  redirect(deleted.project_id ? `/team/projects/${deleted.project_id}` : '/team/docs')
+  redirect(deleted.project_id ? `/team/projects/${deleted.project_id}` : '/team/files')
 }
 
 // --- notifications and profile ------------------------------------------------
