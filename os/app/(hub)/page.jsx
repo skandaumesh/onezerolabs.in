@@ -1,5 +1,7 @@
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, LayoutGrid } from 'lucide-react'
+import { EverythingList } from '@/components/EverythingList'
+import { SheetButton } from '@/components/Sheet'
 import { TaskRow } from '@/components/TaskRow'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
@@ -34,15 +36,19 @@ function Stat({ label, value, href, alert }) {
   )
 }
 
-function MoneyLink({ href, title, detail, className = '' }) {
+/** The one button on Overview for every other part of the OS. */
+function EverythingLabel() {
   return (
-    <Link href={href} className={`press card-surface flex items-center justify-between gap-2 rounded-card bg-surface p-4 md:px-5 ${className}`}>
-      <span className="min-w-0">
-        <span className="block text-headline text-ink">{title}</span>
-        <span className="mt-0.5 block text-foot text-muted">{detail}</span>
+    <>
+      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-fill text-white">
+        <LayoutGrid size={20} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-headline text-ink">Everything</span>
+        <span className="mt-0.5 block truncate text-foot text-muted">Schedules, Goals, Revenue, Invoices, Bank and more</span>
       </span>
       <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
-    </Link>
+    </>
   )
 }
 
@@ -99,6 +105,63 @@ export default async function OverviewPage() {
   const goalCount = (goals) => `${goals.filter((g) => goalState(g).done).length} of ${goals.length}`
   const goalDetail = [dayGoals.length && `Today ${goalCount(dayGoals)}`, weekGoals.length && `This week ${goalCount(weekGoals)}`].filter(Boolean).join(' · ')
 
+  // Behind the one Everything button, so Overview opens on what needs doing.
+  // Colours as on an iPhone: Calendar red, Notes yellow, money green and blue.
+  const everything = [
+    {
+      title: 'Plan',
+      items: [
+        { href: '/schedules', title: 'Schedules', icon: 'CalendarDays', color: '#FF3B30', detail: scheduleDetail },
+        { href: '/goals', title: 'Goals', icon: 'Target', color: '#FF9500', detail: goalDetail || 'Daily, weekly, monthly, yearly' },
+        { href: '/content', title: 'Content', icon: 'Clapperboard', color: '#AF52DE', detail: contentDetail },
+        {
+          href: '/events',
+          title: 'Events',
+          icon: 'Images',
+          color: '#FF2D55',
+          detail: nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events',
+        },
+      ],
+    },
+    {
+      title: 'Money',
+      items: [
+        {
+          href: '/revenue',
+          title: 'Revenue',
+          icon: 'IndianRupee',
+          color: '#34C759',
+          detail: income.length ? `${formatINR(totals.monthly)} a month · ${formatINR(totals.projectValue)} in projects` : 'No income recorded yet',
+        },
+        { href: '/invoices', title: 'Invoices', icon: 'ReceiptText', color: '#007AFF', detail: invoices.length ? `${formatINR(toCollect)} to collect` : 'No invoices yet' },
+        {
+          href: '/bank',
+          title: 'Bank',
+          icon: 'Landmark',
+          color: '#5856D6',
+          detail:
+            earnings.length || bankEntries.length
+              ? `${formatINR(bank.balance)} in the bank${bank.toPay > 0 ? ` · ${formatINR(bank.toPay)} to pay in` : ''}`
+              : 'The company fund',
+        },
+      ],
+    },
+    {
+      title: 'Files and team',
+      items: [
+        { href: '/docs', title: 'Docs', icon: 'NotebookPen', color: '#E5A500', detail: docs.length ? `${docs.length === 1 ? '1 doc' : `${docs.length} docs`}, written together` : 'Write ideas together' },
+        {
+          href: '/documents',
+          title: 'Documents',
+          icon: 'Files',
+          color: '#30B0C7',
+          detail: files.files ? `${files.files === 1 ? '1 file' : `${files.files} files`} · ${formatBytes(files.bytes)}` : 'Agreements and quotations',
+        },
+        { href: '/people', title: 'Team', icon: 'UsersRound', color: '#8E8E93', detail: 'Employees, their tasks and goals' },
+      ],
+    },
+  ]
+
   return (
     <>
       <PageHeader eyebrow={formatDay(today, today)} title={`${greeting()}, ${user.name}`} />
@@ -110,53 +173,9 @@ export default async function OverviewPage() {
         <Stat label="Follow-ups due" value={o.follow_ups_due} href="#follow-ups" alert />
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <MoneyLink
-          href="/revenue"
-          title="Revenue"
-          detail={
-            income.length
-              ? `${formatINR(totals.monthly)} a month · ${formatINR(totals.projectValue)} in projects`
-              : 'No income recorded yet'
-          }
-        />
-        <MoneyLink
-          href="/invoices"
-          title="Invoices"
-          detail={invoices.length ? `${formatINR(toCollect)} to collect` : 'No invoices yet'}
-        />
-        <MoneyLink
-          href="/bank"
-          title="Bank"
-          detail={
-            earnings.length || bankEntries.length
-              ? `${formatINR(bank.balance)} in the bank${bank.toPay > 0 ? ` · ${formatINR(bank.toPay)} to pay in` : ''}`
-              : 'The company fund'
-          }
-        />
-        <MoneyLink
-          href="/documents"
-          title="Documents"
-          detail={files.files ? `${files.files === 1 ? '1 file' : `${files.files} files`} · ${formatBytes(files.bytes)}` : 'Agreements and quotations'}
-        />
-      </div>
-
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <MoneyLink href="/schedules" title="Schedules" detail={scheduleDetail} />
-        <MoneyLink href="/goals" title="Goals" detail={goalDetail || 'Daily, weekly, monthly, yearly'} />
-        <MoneyLink
-          href="/docs"
-          title="Docs"
-          detail={docs.length ? `${docs.length === 1 ? '1 doc' : `${docs.length} docs`}, written together` : 'Write ideas together'}
-        />
-        <MoneyLink href="/content" title="Content" detail={contentDetail} />
-        <MoneyLink
-          href="/events"
-          title="Events"
-          detail={nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events'}
-        />
-        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" />
-      </div>
+      <SheetButton label={<EverythingLabel />} title="Everything" className="press card-surface mb-4 flex w-full items-center gap-3 rounded-card bg-surface p-4 text-left md:px-5">
+        <EverythingList groups={everything} />
+      </SheetButton>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card id="today" title="Today’s priorities" count={o.attention.length}>
