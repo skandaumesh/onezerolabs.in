@@ -6,20 +6,22 @@ export function generateStaticParams() {
   return Object.keys(servicesData).map((slug) => ({ slug }))
 }
 
-export function generateMetadata({ params }) {
-  const data = servicesData[params.slug]
+export async function generateMetadata({ params }) {
+  const { slug } = await params
+  const data = servicesData[slug]
   if (!data) return { title: 'Service not found', robots: { index: false } }
 
   return pageMetadata({
     title: `${data.title} Services in Bengaluru`,
     description: data.overview || data.hero?.subheadline || '',
-    path: `/services/${params.slug}`,
+    path: `/services/${slug}`,
   })
 }
 
-export default function ServiceSlugLayout({ children, params }) {
-  const data = servicesData[params.slug]
-  const url = `${SITE_URL}/services/${params.slug}`
+export default async function ServiceSlugLayout({ children, params }) {
+  const { slug } = await params
+  const data = servicesData[slug]
+  const url = `${SITE_URL}/services/${slug}`
   const schema = data && [
     {
       '@context': 'https://schema.org',
@@ -39,7 +41,7 @@ export default function ServiceSlugLayout({ children, params }) {
         })),
       },
     },
-    breadcrumbs(['Services', '/services'], [data.title, `/services/${params.slug}`]),
+    breadcrumbs(['Services', '/services'], [data.title, `/services/${slug}`]),
   ]
 
   return (

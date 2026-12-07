@@ -17,26 +17,28 @@ const AUDIENCE = {
 
 const audienceFor = (slug, data) => AUDIENCE[slug] || data.title
 
-export function generateMetadata({ params }) {
-  const data = solutionsData[params.slug]
+export async function generateMetadata({ params }) {
+  const { slug } = await params
+  const data = solutionsData[slug]
   if (!data) return { title: 'Solution not found', robots: { index: false } }
 
   return pageMetadata({
-    title: `Websites & Software for ${audienceFor(params.slug, data)}`,
+    title: `Websites & Software for ${audienceFor(slug, data)}`,
     description: data.hero?.subheadline || data.overview || data.hero?.headline || '',
-    path: `/solutions/${params.slug}`,
+    path: `/solutions/${slug}`,
   })
 }
 
-export default function SolutionSlugLayout({ children, params }) {
-  const data = solutionsData[params.slug]
+export default async function SolutionSlugLayout({ children, params }) {
+  const { slug } = await params
+  const data = solutionsData[slug]
   const schema = data && [
     {
       '@context': 'https://schema.org',
       '@type': 'Service',
-      name: `Websites & software for ${audienceFor(params.slug, data).toLowerCase()}`,
+      name: `Websites & software for ${audienceFor(slug, data).toLowerCase()}`,
       description: data.hero?.subheadline || data.hero?.headline || '',
-      url: `${SITE_URL}/solutions/${params.slug}`,
+      url: `${SITE_URL}/solutions/${slug}`,
       provider: { '@id': ORG_ID },
       areaServed: { '@type': 'Country', name: 'India' },
       audience: { '@type': 'Audience', audienceType: data.title },
@@ -53,7 +55,7 @@ export default function SolutionSlugLayout({ children, params }) {
           }
         : {}),
     },
-    breadcrumbs(['Solutions', '/solutions'], [data.title, `/solutions/${params.slug}`]),
+    breadcrumbs(['Solutions', '/solutions'], [data.title, `/solutions/${slug}`]),
   ]
 
   return (

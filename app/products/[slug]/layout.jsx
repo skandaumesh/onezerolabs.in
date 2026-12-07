@@ -17,25 +17,27 @@ const SEO = {
   },
 }
 
-export function generateMetadata({ params }) {
-  const data = productsData[params.slug]
+export async function generateMetadata({ params }) {
+  const { slug } = await params
+  const data = productsData[slug]
   if (!data) return { title: 'Product not found', robots: { index: false } }
 
-  const seo = SEO[params.slug] || {}
+  const seo = SEO[slug] || {}
   return pageMetadata({
     title: seo.title || data.title,
     description: seo.description || data.hero?.subheadline || data.hero?.headline || '',
-    path: `/products/${params.slug}`,
+    path: `/products/${slug}`,
   })
 }
 
-export default function ProductSlugLayout({ children, params }) {
-  const data = productsData[params.slug]
-  const url = `${SITE_URL}/products/${params.slug}`
+export default async function ProductSlugLayout({ children, params }) {
+  const { slug } = await params
+  const data = productsData[slug]
+  const url = `${SITE_URL}/products/${slug}`
   /* No price in the offer: an "Offer" at 0 told search engines SAAME is free,
      which it isn't. */
   const schema = data && [
-    params.slug === 'saame' && {
+    slug === 'saame' && {
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
       '@id': SAAME_ID,
@@ -58,7 +60,7 @@ export default function ProductSlugLayout({ children, params }) {
       ],
     },
     // Home > product: there is no /products index page to sit between.
-    breadcrumbs([data.title, `/products/${params.slug}`]),
+    breadcrumbs([data.title, `/products/${slug}`]),
   ].filter(Boolean)
 
   return (
