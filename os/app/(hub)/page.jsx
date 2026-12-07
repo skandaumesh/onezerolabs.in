@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarDays, Clapperboard, Files, Images, IndianRupee, Landmark, NotebookPen, ReceiptText, Target, UsersRound } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { TaskRow } from '@/components/TaskRow'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
@@ -27,31 +27,28 @@ function Stat({ label, value, href, alert }) {
 }
 
 // Every part of the OS, as a button with its name and nothing else: what is
-// inside each shows once it is opened. Colours as on an iPhone: Calendar red,
-// Notes yellow, money in green, blue and indigo.
+// inside each shows once it is opened.
 const FEATURES = [
-  { href: '/schedules', title: 'Schedules', icon: CalendarDays, color: '#FF3B30' },
-  { href: '/goals', title: 'Goals', icon: Target, color: '#FF9500' },
-  { href: '/content', title: 'Content', icon: Clapperboard, color: '#AF52DE' },
-  { href: '/events', title: 'Events', icon: Images, color: '#FF2D55' },
-  { href: '/revenue', title: 'Revenue', icon: IndianRupee, color: '#34C759' },
-  { href: '/invoices', title: 'Invoices', icon: ReceiptText, color: '#007AFF' },
-  { href: '/bank', title: 'Bank', icon: Landmark, color: '#5856D6' },
-  { href: '/docs', title: 'Docs', icon: NotebookPen, color: '#E5A500' },
-  { href: '/documents', title: 'Documents', icon: Files, color: '#30B0C7' },
-  { href: '/people', title: 'Team', icon: UsersRound, color: '#8E8E93' },
+  { href: '/revenue', title: 'Revenue' },
+  { href: '/invoices', title: 'Invoices' },
+  { href: '/bank', title: 'Bank' },
+  { href: '/documents', title: 'Documents' },
+  { href: '/schedules', title: 'Schedules' },
+  { href: '/goals', title: 'Goals' },
+  { href: '/docs', title: 'Docs' },
+  { href: '/content', title: 'Content' },
+  { href: '/events', title: 'Events' },
+  { href: '/people', title: 'Team' },
 ]
 
-/** The features as app icons, as on a phone's home screen: five to a row on a phone, all ten in one on a computer. */
+/** The features as big cards, two to a row on a phone: the name and an arrow. */
 function FeatureButtons() {
   return (
-    <nav aria-label="Features" className="mb-5 grid grid-cols-5 gap-x-1 gap-y-4 lg:grid-cols-10">
-      {FEATURES.map(({ href, title, icon: Icon, color }) => (
-        <Link key={href} href={href} className="press flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-1">
-          <span aria-hidden="true" className="flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-[0.95rem] text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)]" style={{ background: color }}>
-            <Icon size={26} strokeWidth={1.9} />
-          </span>
-          <span className="w-full truncate text-center text-cap font-medium text-ink">{title}</span>
+    <nav aria-label="Features" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      {FEATURES.map(({ href, title }) => (
+        <Link key={href} href={href} className="press card-surface flex min-h-[4.5rem] items-center justify-between gap-2 rounded-card bg-surface p-4 md:px-5">
+          <span className="min-w-0 truncate text-headline text-ink">{title}</span>
+          <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
         </Link>
       ))}
     </nav>
@@ -82,14 +79,14 @@ export default async function OverviewPage() {
     <>
       <PageHeader eyebrow={formatDay(today, today)} title={`${greeting()}, ${user.name}`} />
 
-      <FeatureButtons />
-
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Active projects" value={o.active_projects} href="/projects" />
         <Stat label="Deadlines in the next 7 days" value={o.upcoming_deadlines} href="#deadlines" />
         <Stat label="Overdue tasks" value={o.overdue_tasks} href="#today" alert />
         <Stat label="Follow-ups due" value={o.follow_ups_due} href="#follow-ups" alert />
       </div>
+
+      <FeatureButtons />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card id="today" title="Today’s priorities" count={o.attention.length}>
