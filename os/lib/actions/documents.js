@@ -175,17 +175,20 @@ export async function updateDocument(_prev, form) {
   let name
   try {
     const found = await tx(async (t) => {
-      const [before] = await t.query('SELECT name, folder_id, company_id FROM documents WHERE id = $1 FOR UPDATE', [id])
-      if (!before) return false
+      const [row] = await t.query('SELECT name, folder_id, company_id, person_id, project_id FROM documents WHERE id = $1 FOR UPDATE', [id])
+      if (!row) return false
+      const { person_id: personId, project_id: projectId, ...before } = row
+      // A person's or a project's file stays with them, out of the folders.
+      const folder = personId || projectId ? null : folderId
       name = keepExtension(cleanName(text(form, 'name')), before.name)
       if (!name) return { error: 'Give the file a name.' }
-      const after = { name, folder_id: folderId, company_id: companyId }
-      if (before.name === name && before.folder_id === folderId && before.company_id === companyId) return true
+      const after = { name, folder_id: folder, company_id: companyId }
+      if (before.name === name && before.folder_id === folder && before.company_id === companyId) return true
 
-      await t.query('UPDATE documents SET name = $2, folder_id = $3, company_id = $4 WHERE id = $1', [id, name, folderId, companyId])
+      await t.query('UPDATE documents SET name = $2, folder_id = $3, company_id = $4 WHERE id = $1', [id, name, folder, companyId])
       const changes = [
         before.name !== name && `renamed it ${name}`,
-        before.folder_id !== folderId && 'moved it',
+        before.folder_id !== folder && 'moved it',
         before.company_id !== companyId && (companyId ? 'linked a client' : 'unlinked the client'),
       ].filter(Boolean)
       const sentence = changes.join(', ')
@@ -212,13 +215,14 @@ export async function updateDocument(_prev, form) {
 export async function deleteDocument(_prev, form) {
   const user = await requireUser()
   const id = uuid(form, 'id')
-  const folderId = await tx(async (t) => {
-    const [doc] = await t.query('SELECT name, folder_id, company_id, size FROM documents WHERE id = $1 FOR UPDATE', [id])
-    if (!doc) return null
+  const doc = await tx(async (t) => {
+    const [row] = await t.query('SELECT name, folder_id, company_id, person_id, project_id, size FROM documents WHERE id = $1 FOR UPDATE', [id])
+    if (!row) return null
     await t.query('DELETE FROM documents WHERE id = $1', [id])
-    await logChange(t, user, { action: 'delete', entity: 'document', entityId: id, summary: `Deleted ${doc.name}`, before: doc })
-    return doc.folder_id
+    await logChange(t, user, { action: 'delete', entity: 'document', entityId: id, summary: `Deleted ${row.name}`, before: row })
+    return row
   })
   revalidatePath('/', 'layout')
-  redirect(folderHref(folderId))
+  // Back to where it was: the folder, or the employee's or the project's page.
+  redirect(doc?.person_id ? `/people/${doc.person_id}` : doc?.project_id ? `/projects/${doc.project_id}` : folderHref(doc?.folder_id ?? null))
 }

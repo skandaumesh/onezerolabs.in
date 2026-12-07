@@ -1,17 +1,17 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ChevronRight } from 'lucide-react'
+import { FileCard } from '@/components/DocumentGrid'
 import { ActionForm, ConfirmSubmit, Submit } from '@/components/forms'
 import { GoalForm } from '@/components/GoalForm'
 import { GoalRow } from '@/components/GoalRow'
 import { NewLinkForm } from '@/components/InviteLink'
-import { LinkedDocRow } from '@/components/LinkedDocRow'
 import { LinkedUpload } from '@/components/LinkedUpload'
 import { SheetButton } from '@/components/Sheet'
 import { TaskQuickAdd } from '@/components/TaskQuickAdd'
 import { TaskRow } from '@/components/TaskRow'
 import { Avatar, Badge, BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_SECONDARY, Card, Empty, Field, Input, PageHeader } from '@/components/ui'
-import { deleteLinkedDocument, setMemberActive, updateMember, uploadForMember } from '@/lib/actions/people'
+import { setMemberActive, updateMember, uploadForMember } from '@/lib/actions/people'
 import { requireUser } from '@/lib/auth'
 import { avatarUrl } from '@/lib/avatar.mjs'
 import { PROJECT_STATUS_LABEL } from '@/lib/constants.mjs'
@@ -125,25 +125,19 @@ export default async function MemberPage({ params }) {
         </div>
 
         <div className="min-w-0 space-y-4">
-          <Card
+          <FileCard
             title="Documents"
-            count={docs.length || undefined}
+            documents={docs}
+            compact
+            emptyTitle="No documents yet"
             action={
               <SheetButton label="Upload" title={`Documents for ${first}`} className={`${BUTTON_SECONDARY} !min-h-9 whitespace-nowrap`}>
                 <LinkedUpload action={uploadForMember} fields={{ person_id: member.id }} />
               </SheetButton>
             }
           >
-            {docs.length ? (
-              <ul className="rows">
-                {docs.map((d) => (
-                  <LinkedDocRow key={d.id} doc={d} href={`/documents/file/${d.id}`} deleteAction={deleteLinkedDocument} />
-                ))}
-              </ul>
-            ) : (
-              <Empty title="No documents yet">Their offer or internship letter and certificates. Only {first} and the founders see these.</Empty>
-            )}
-          </Card>
+            Their offer or internship letter and certificates. Only {first} and the founders see these.
+          </FileCard>
 
           <Card title="Account">
             <div className="space-y-2.5 p-4 pt-1">

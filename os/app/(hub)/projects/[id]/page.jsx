@@ -1,14 +1,14 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { X } from 'lucide-react'
+import { FileCard } from '@/components/DocumentGrid'
 import { ActionForm, ConfirmSubmit, Submit } from '@/components/forms'
-import { LinkedDocRow } from '@/components/LinkedDocRow'
 import { LinkedUpload } from '@/components/LinkedUpload'
 import { SheetButton } from '@/components/Sheet'
 import { TaskQuickAdd } from '@/components/TaskQuickAdd'
 import { TaskRow } from '@/components/TaskRow'
 import { Avatar, Badge, BUTTON_DANGER, BUTTON_SECONDARY, BUTTON_TEXT, Card, Empty, PageHeader, Progress, Select } from '@/components/ui'
-import { addProjectMember, deleteLinkedDocument, removeProjectMember, uploadToProject } from '@/lib/actions/people'
+import { addProjectMember, removeProjectMember, uploadToProject } from '@/lib/actions/people'
 import { deleteProject } from '@/lib/actions/projects'
 import { getUser, requireUser } from '@/lib/auth'
 import { avatarUrl } from '@/lib/avatar.mjs'
@@ -94,7 +94,6 @@ export default async function ProjectPage({ params }) {
         )}
       </Card>
 
-
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Card title="Team" count={members.length || undefined}>
           {members.length > 0 && (
@@ -144,25 +143,19 @@ export default async function ProjectPage({ params }) {
           )}
         </Card>
 
-        <Card
+        <FileCard
           title="Documentation"
-          count={docs.length || undefined}
+          documents={docs}
+          compact
+          emptyTitle="No documentation yet"
           action={
             <SheetButton label="Upload" title="Upload to This Project" className={BUTTON_TEXT}>
               <LinkedUpload action={uploadToProject} fields={{ project_id: id }} />
             </SheetButton>
           }
         >
-          {docs.length ? (
-            <ul className="rows">
-              {docs.map((d) => (
-                <LinkedDocRow key={d.id} doc={d} href={`/documents/file/${d.id}`} deleteAction={deleteLinkedDocument} />
-              ))}
-            </ul>
-          ) : (
-            <Empty title="No documentation yet">The brief, designs or handover notes. Everyone on the project sees them.</Empty>
-          )}
-        </Card>
+          The brief, designs or handover notes. Everyone on the project sees them.
+        </FileCard>
       </div>
 
       <ActionForm action={deleteProject} errorTitle="Couldn’t Delete" className="mt-4">

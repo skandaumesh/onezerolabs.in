@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { FileArchive } from 'lucide-react'
 import { PdfThumb } from '@/components/PdfThumb'
+import { Card, Empty } from '@/components/ui'
 import { formatDay, todayIST } from '@/lib/dates.mjs'
 import { formatBytes, typeOfMime } from '@/lib/documents.mjs'
 
@@ -76,14 +77,40 @@ function Tile({ href, icon, name, lines, kind }) {
   )
 }
 
+const FOUNDER_FILE = (doc) => `/documents/file/${doc.id}`
+
+/** Where a file opens in the employees' workspace. */
+export const teamFile = (doc) => `/team/docs/${doc.id}`
+
+/**
+ * A card's worth of files, as big icons: an employee's documents, or a project's
+ * documentation. `compact` for a card in a narrow side column.
+ */
+export function FileCard({ title, count, action, documents, fileHref, compact = false, emptyTitle, children }) {
+  return (
+    <Card title={title} count={count ?? (documents.length || undefined)} action={action}>
+      {documents.length ? (
+        <div className="px-2 pb-3 pt-1">
+          <DocumentGrid documents={documents} fileHref={fileHref} label={`${title} files`} compact={compact} />
+        </div>
+      ) : (
+        <Empty title={emptyTitle}>{children}</Empty>
+      )}
+    </Card>
+  )
+}
+
 /**
  * Big icons, as in the Files app on iPhone: folders first, then files, each by name.
- * PDFs show their first page, and images show themselves.
+ * PDFs show their first page, and images show themselves. `fileHref` is where a
+ * file opens (the employees' workspace has its own); the file itself is at /raw.
+ * `compact` fits the grid into a narrow card.
  */
-export function DocumentGrid({ folders, documents }) {
+export function DocumentGrid({ folders = [], documents, fileHref = FOUNDER_FILE, label = 'Folder contents', compact = false }) {
   const today = todayIST()
+  const columns = compact ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-3' : 'grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6'
   return (
-    <ul aria-label="Folder contents" className="grid grid-cols-3 gap-x-2 gap-y-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
+    <ul aria-label={label} className={`grid gap-x-2 gap-y-3 ${columns}`}>
       {folders.map((folder) => (
         <Tile
           key={folder.id}
@@ -96,7 +123,8 @@ export function DocumentGrid({ folders, documents }) {
       ))}
       {documents.map((doc) => {
         const type = typeOfMime(doc.mime)
-        const raw = `/documents/file/${doc.id}/raw`
+        const href = fileHref(doc)
+        const raw = `${href}/raw`
         let icon = <PageGlyph kind={type.kind} />
         if (type.kind === 'pdf') icon = <PdfThumb src={raw}>{icon}</PdfThumb>
         if (type.kind === 'image' && type.inline) {
@@ -109,7 +137,7 @@ export function DocumentGrid({ folders, documents }) {
           <Tile
             key={doc.id}
             kind={type.kind}
-            href={`/documents/file/${doc.id}`}
+            href={href}
             icon={icon}
             name={doc.name}
             lines={[formatDay(todayIST(new Date(doc.created_at)), today), formatBytes(doc.size)]}

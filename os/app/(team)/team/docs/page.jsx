@@ -1,15 +1,19 @@
 import Link from 'next/link'
-import { LinkedDocRow } from '@/components/LinkedDocRow'
+import { Upload } from 'lucide-react'
+import { FileCard, teamFile } from '@/components/DocumentGrid'
 import { LinkedUpload } from '@/components/LinkedUpload'
 import { SheetButton } from '@/components/Sheet'
-import { BUTTON_PRIMARY, Card, Empty, PageHeader } from '@/components/ui'
-import { deleteMyDocument, uploadMyDocument } from '@/lib/actions/team'
+import { BUTTON_PRIMARY, PageHeader } from '@/components/ui'
+import { uploadMyDocument } from '@/lib/actions/team'
 import { requireMember } from '@/lib/auth'
 import { listMyProjects, listPersonDocuments, listProjectDocuments } from '@/lib/queries'
 
 export const metadata = { title: 'Docs' }
 
-/** Their own documents, and the documentation of each project they work on. */
+/**
+ * Their own documents, and the documentation of each project they work on, as
+ * files with their first page showing, as in Documents. A file opens in its own page.
+ */
 export default async function TeamDocsPage() {
   const user = await requireMember()
   const [mine, projects] = await Promise.all([listPersonDocuments(user.id), listMyProjects(user.id)])
@@ -20,7 +24,16 @@ export default async function TeamDocsPage() {
   ]
 
   const upload = (
-    <SheetButton label="Upload" title="Upload Files" className={`${BUTTON_PRIMARY} whitespace-nowrap`}>
+    <SheetButton
+      title="Upload Files"
+      className={`${BUTTON_PRIMARY} whitespace-nowrap`}
+      label={
+        <>
+          <Upload size={17} aria-hidden="true" />
+          Upload
+        </>
+      }
+    >
       <LinkedUpload action={uploadMyDocument} places={places} />
     </SheetButton>
   )
@@ -29,37 +42,24 @@ export default async function TeamDocsPage() {
     <>
       <PageHeader back={{ href: '/team', label: 'My Day' }} title="Docs" action={upload} />
       <div className="space-y-4">
-        <Card title="My documents" count={mine.length || undefined}>
-          {mine.length ? (
-            <ul className="rows">
-              {mine.map((d) => (
-                <LinkedDocRow key={d.id} doc={d} href={`/team/docs/${d.id}`} deleteAction={d.uploaded_by === user.id ? deleteMyDocument : null} />
-              ))}
-            </ul>
-          ) : (
-            <Empty title="Nothing here yet">Letters the founders give you, such as your offer or internship letter, appear here. You can keep your own notes here too.</Empty>
-          )}
-        </Card>
+        <FileCard title="My documents" documents={mine} fileHref={teamFile} emptyTitle="Nothing here yet">
+          Letters the founders give you, such as your offer or internship letter, appear here. You can keep your own notes here too.
+        </FileCard>
 
         {projectDocs
           .filter(({ docs }) => docs.length)
           .map(({ project, docs }) => (
-            <Card
+            <FileCard
               key={project.id}
               title={project.name}
-              count={docs.length}
+              documents={docs}
+              fileHref={teamFile}
               action={
                 <Link href={`/team/projects/${project.id}`} className="press text-sub font-medium text-accent">
                   Project
                 </Link>
               }
-            >
-              <ul className="rows">
-                {docs.map((d) => (
-                  <LinkedDocRow key={d.id} doc={d} href={`/team/docs/${d.id}`} deleteAction={d.uploaded_by === user.id ? deleteMyDocument : null} />
-                ))}
-              </ul>
-            </Card>
+            />
           ))}
       </div>
     </>

@@ -62,7 +62,9 @@ const MAX_PIXELS = 12_000_000
 /** Draws one page to fill `cssWidth`, sharp on this screen. Returns pdf.js's render task. */
 export const drawPage = (page, canvas, cssWidth) => {
   const base = page.getViewport({ scale: 1 })
-  let scale = (cssWidth * Math.min(window.devicePixelRatio || 1, 3)) / base.width
+  // At least twice the size shown: drawn at 1x, small print such as a lone "1" picks up
+  // coloured fringes from sub-pixel smoothing. Scaled down by the browser, it stays black.
+  let scale = (cssWidth * Math.min(Math.max(window.devicePixelRatio || 1, 2), 3)) / base.width
   const pixels = base.width * base.height * scale * scale
   if (pixels > MAX_PIXELS) scale *= Math.sqrt(MAX_PIXELS / pixels)
   const viewport = page.getViewport({ scale })

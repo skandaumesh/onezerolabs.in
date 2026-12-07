@@ -16,6 +16,16 @@ const BUTTON_BASE =
 export const BUTTON_PRIMARY = `${BUTTON_BASE} bg-accent-fill text-white hover:bg-accent-press active:bg-accent-press`
 export const BUTTON_SECONDARY = `${BUTTON_BASE} bg-fill text-ink hover:bg-fill-hover`
 export const BUTTON_DANGER = `${BUTTON_BASE} bg-late-soft text-late hover:opacity-85`
+/**
+ * The actions above a file or an invoice. On a phone they share one row as tiles,
+ * icon over label, as in Contacts, so four fit; from a tablet up they are pills.
+ */
+const TILE =
+  'press inline-flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-[0.875rem] px-1 py-2 text-foot font-medium ' +
+  'sm:flex-none sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-5 sm:py-0 sm:text-body md:min-h-10 md:text-sub ' +
+  'disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+export const BUTTON_TILE = `${TILE} bg-fill text-ink hover:bg-fill-hover`
+export const BUTTON_TILE_PRIMARY = `${TILE} bg-accent-fill text-white hover:bg-accent-press active:bg-accent-press`
 export const BUTTON_TEXT =
   'press -my-1 inline-flex min-h-9 items-center text-sub font-medium text-accent ' +
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'

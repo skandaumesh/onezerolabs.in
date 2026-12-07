@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { logChange } from '@/lib/audit'
 import { requireUser } from '@/lib/auth'
+import { todayIST } from '@/lib/dates.mjs'
 import { tx } from '@/lib/db.mjs'
 import { day, text, uuid } from '@/lib/forms'
 import { financialYear, invoiceNumber, invoiceTotals } from '@/lib/invoice.mjs'
@@ -178,6 +179,53 @@ export async function cancelInvoice(_prev, form) {
 
   revalidatePath('/', 'layout')
   return { ok: true }
+}
+
+/**
+ * An issued invoice never changes: the client may already have it. To correct one,
+ * it is cancelled and a copy opens as a new draft, which takes the next number when
+ * issued. The copy says which invoice it replaces, so the client can tell them apart.
+ */
+export async function reviseInvoice(_prev, form) {
+  const user = await requireUser()
+  const id = uuid(form, 'id')
+
+  const result = await tx(async (t) => {
+    const [invoice] = await t.query('SELECT * FROM invoices WHERE id = $1 FOR UPDATE', [id])
+    if (!invoice) return { error: 'This invoice no longer exists.' }
+    if (invoice.status === 'draft') return { id }
+    if (invoice.status !== 'issued') return { error: 'Only an issued, unpaid invoice can be corrected.' }
+    const [{ paid }] = await t.query('SELECT count(*)::int AS paid FROM invoice_payments WHERE invoice_id = $1', [id])
+    if (paid > 0) return { error: 'This invoice has payments recorded. Remove them first.' }
+
+    // A copy of a copy names only the invoice it replaces, not the whole chain.
+    const kept = (invoice.notes ?? '').replace(/^Replaces invoice .*$\n*/m, '').trim()
+    const notes = [`Replaces invoice ${invoice.number}.`, kept].filter(Boolean).join('\n\n')
+
+    await t.query(`UPDATE invoices SET status = 'cancelled', updated_at = now() WHERE id = $1`, [id])
+    // Dated today, with the same number of days to pay as before.
+    const [copy] = await t.query(
+      `INSERT INTO invoices (company_id, income_id, issue_date, due_date, bill_to_name, bill_to_address, bill_to_state,
+                             bill_to_gstin, gst_rate, notes, created_by)
+       SELECT company_id, income_id, $2::date, $2::date + (due_date - issue_date), bill_to_name, bill_to_address,
+              bill_to_state, bill_to_gstin, gst_rate, $3, $4
+       FROM invoices WHERE id = $1
+       RETURNING id`,
+      [id, todayIST(), notes, user.id]
+    )
+    await t.query(
+      `INSERT INTO invoice_items (invoice_id, position, description, quantity, rate)
+       SELECT $2, position, description, quantity, rate FROM invoice_items WHERE invoice_id = $1`,
+      [id, copy.id]
+    )
+    await logChange(t, user, { action: 'cancel', entity: 'invoice', entityId: id, summary: `${invoice.number} cancelled, to correct it in a new draft` })
+    await logChange(t, user, { action: 'create', entity: 'invoice', entityId: copy.id, summary: `Draft made to correct ${invoice.number}` })
+    return { id: copy.id }
+  })
+  if (result.error) return result
+
+  revalidatePath('/', 'layout')
+  redirect(`/invoices/${result.id}/edit`)
 }
 
 export async function deleteDraft(_prev, form) {

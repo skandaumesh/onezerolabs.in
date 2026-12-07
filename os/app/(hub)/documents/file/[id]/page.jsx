@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Download, Info } from 'lucide-react'
+import { Download, Info, Pencil } from 'lucide-react'
 import { FileIcon } from '@/components/DocumentRows'
 import { ActionForm, ConfirmSubmit, Submit } from '@/components/forms'
 import { PdfViewer } from '@/components/PdfViewer'
 import { SheetButton } from '@/components/Sheet'
 import { ShareFile } from '@/components/ShareFile'
-import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_SECONDARY, BUTTON_TEXT, Card, Field, Input, PageHeader, Select } from '@/components/ui'
+import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_TILE, BUTTON_TILE_PRIMARY, Card, Field, Input, PageHeader, Select } from '@/components/ui'
 import { deleteDocument, updateDocument } from '@/lib/actions/documents'
 import { getUser, requireUser } from '@/lib/auth'
 import { formatDateTime } from '@/lib/dates.mjs'
@@ -29,34 +29,56 @@ function Detail({ label, children }) {
   )
 }
 
-/** Details, editing, history and delete. Beside the file on a computer; in Info on a phone. */
-function DocumentInfo({ doc, kind, folders, clients, history, folderHref }) {
+/** Where a file lives: a folder, or an employee's or a project's documents. */
+function placeOf(doc) {
+  if (doc.person_id) return { href: `/people/${doc.person_id}`, label: doc.person_name, detail: 'For', eyebrow: `Team / ${doc.person_name}` }
+  if (doc.project_id) return { href: `/projects/${doc.project_id}`, label: doc.project_name, detail: 'Project', eyebrow: `Projects / ${doc.project_name}` }
+  return null
+}
+
+/** Renaming, moving to another folder and the client, in a sheet. */
+function EditFile({ doc, folders, clients, className }) {
+  const place = placeOf(doc)
+  return (
+    <SheetButton
+      title="Edit file"
+      className={className}
+      label={
+        <>
+          <Pencil size={16} aria-hidden="true" />
+          Edit
+        </>
+      }
+    >
+      <ActionForm action={updateDocument} closeOnSuccess success="Saved" className="grid gap-3 px-4 pb-4 pt-1">
+        <input type="hidden" name="id" value={doc.id} />
+        <Field label="Name">
+          <Input name="name" required maxLength={200} defaultValue={doc.name} autoComplete="off" data-autofocus />
+        </Field>
+        {!place && (
+          <Field label="Folder">
+            <Select
+              name="folder_id"
+              defaultValue={doc.folder_id ?? ''}
+              options={[{ value: '', label: 'Documents' }, ...folders.map((f) => ({ value: f.id, label: f.path }))]}
+            />
+          </Field>
+        )}
+        <Field label="Client">
+          <Select name="company_id" blank="None" defaultValue={doc.company_id ?? ''} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
+        </Field>
+        <Submit className={`${BUTTON_PRIMARY} w-full`}>Save</Submit>
+      </ActionForm>
+    </SheetButton>
+  )
+}
+
+/** Details, history and delete. Beside the file on a computer; in Info on a phone. */
+function DocumentInfo({ doc, kind, history, folderHref }) {
+  const place = placeOf(doc)
   return (
     <>
-      <Card
-        title="Details"
-        action={
-          <SheetButton label="Edit" title="Edit file" className={BUTTON_TEXT}>
-            <ActionForm action={updateDocument} closeOnSuccess success="Saved" className="grid gap-3 px-4 pb-4 pt-1">
-              <input type="hidden" name="id" value={doc.id} />
-              <Field label="Name">
-                <Input name="name" required maxLength={200} defaultValue={doc.name} autoComplete="off" data-autofocus />
-              </Field>
-              <Field label="Folder">
-                <Select
-                  name="folder_id"
-                  defaultValue={doc.folder_id ?? ''}
-                  options={[{ value: '', label: 'Documents' }, ...folders.map((f) => ({ value: f.id, label: f.path }))]}
-                />
-              </Field>
-              <Field label="Client">
-                <Select name="company_id" blank="None" defaultValue={doc.company_id ?? ''} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
-              </Field>
-              <Submit className={`${BUTTON_PRIMARY} w-full`}>Save</Submit>
-            </ActionForm>
-          </SheetButton>
-        }
-      >
+      <Card title="Details">
         <ul className="rows pb-1.5">
           <Detail label="Kind">{KIND_LABEL[kind] ?? 'File'}</Detail>
           <Detail label="Size">{formatBytes(doc.size)}</Detail>
@@ -64,9 +86,9 @@ function DocumentInfo({ doc, kind, folders, clients, history, folderHref }) {
             {formatDateTime(doc.created_at)}
             {doc.uploaded_by_name ? ` by ${doc.uploaded_by_name}` : ''}
           </Detail>
-          <Detail label="Folder">
-            <Link href={folderHref} className="text-accent">
-              {doc.folder_name ?? 'Documents'}
+          <Detail label={place?.detail ?? 'Folder'}>
+            <Link href={place?.href ?? folderHref} className="text-accent">
+              {place?.label ?? doc.folder_name ?? 'Documents'}
             </Link>
           </Detail>
           <Detail label="Client">
@@ -126,20 +148,23 @@ export default async function DocumentPage({ params }) {
   const isImage = type.kind === 'image' && type.inline
   const href = `/documents/file/${id}/raw`
   const folderHref = doc.folder_id ? `/documents/folder/${doc.folder_id}` : '/documents'
-  const where = ['Documents', ...path.map((f) => f.name)].join(' / ')
-  const info = <DocumentInfo doc={doc} kind={type.kind} folders={folders} clients={clients} history={history} folderHref={folderHref} />
-  const button = `${BUTTON_SECONDARY} flex-1 whitespace-nowrap sm:flex-none`
+  const place = placeOf(doc)
+  const where = place?.eyebrow ?? ['Documents', ...path.map((f) => f.name)].join(' / ')
+  const back = place ? { href: place.href, label: place.label } : { href: folderHref, label: doc.folder_name ?? 'Documents' }
+  const info = <DocumentInfo doc={doc} kind={type.kind} history={history} folderHref={folderHref} />
+  const button = BUTTON_TILE
 
   return (
     <>
-      <PageHeader back={{ href: folderHref, label: doc.folder_name ?? 'Documents' }} eyebrow={where} title={doc.name} />
+      <PageHeader back={back} eyebrow={where} title={doc.name} />
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <a href={`${href}?download`} download={doc.name} className={isPdf || isImage ? button : `${BUTTON_PRIMARY} flex-1 whitespace-nowrap sm:flex-none`}>
+        <a href={`${href}?download`} download={doc.name} className={isPdf || isImage ? button : BUTTON_TILE_PRIMARY}>
           <Download size={16} aria-hidden="true" />
           Download
         </a>
         <ShareFile href={href} fileName={doc.name} title={doc.name} type={doc.mime} className={button} />
+        <EditFile doc={doc} folders={folders} clients={clients} className={button} />
         {isPdf && (
           <SheetButton
             title="Info"

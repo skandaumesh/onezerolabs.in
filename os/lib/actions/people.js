@@ -1,7 +1,6 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { logChange } from '@/lib/audit'
 import { requireUser } from '@/lib/auth'
 import { sql, tx } from '@/lib/db.mjs'
 import { text, uuid } from '@/lib/forms'
@@ -117,21 +116,4 @@ export async function uploadToProject(_prev, form) {
   const result = await storeDocument(user, form.get('file'), { projectId })
   if (!result.error) revalidatePath('/', 'layout')
   return result
-}
-
-/** Deletes a person's or a project's document. Files in folders are deleted from Documents. */
-export async function deleteLinkedDocument(_prev, form) {
-  const user = await requireUser()
-  const id = uuid(form, 'id')
-  await tx(async (t) => {
-    const [doc] = await t.query(
-      'SELECT name, person_id, project_id, size FROM documents WHERE id = $1 AND (person_id IS NOT NULL OR project_id IS NOT NULL) FOR UPDATE',
-      [id]
-    )
-    if (!doc) return
-    await t.query('DELETE FROM documents WHERE id = $1', [id])
-    await logChange(t, user, { action: 'delete', entity: 'document', entityId: id, summary: `Deleted ${doc.name}`, before: doc })
-  })
-  revalidatePath('/', 'layout')
-  return { ok: true }
 }

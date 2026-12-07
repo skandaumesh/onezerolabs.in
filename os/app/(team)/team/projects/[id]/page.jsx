@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation'
-import { LinkedDocRow } from '@/components/LinkedDocRow'
+import { FileCard, teamFile } from '@/components/DocumentGrid'
 import { LinkedUpload } from '@/components/LinkedUpload'
 import { SheetButton } from '@/components/Sheet'
 import { TeamTaskForm } from '@/components/TeamTaskForm'
 import { TeamTaskRow } from '@/components/TeamTaskRow'
 import { Avatar, Badge, BUTTON_PRIMARY, BUTTON_SECONDARY, Card, Empty, PageHeader } from '@/components/ui'
-import { deleteMyDocument, uploadMyDocument } from '@/lib/actions/team'
+import { uploadMyDocument } from '@/lib/actions/team'
 import { requireMember } from '@/lib/auth'
 import { avatarUrl } from '@/lib/avatar.mjs'
 import { PROJECT_STATUS_LABEL } from '@/lib/constants.mjs'
@@ -86,25 +86,20 @@ export default async function TeamProjectPage({ params }) {
         </div>
 
         <div className="min-w-0 space-y-4">
-          <Card
+          <FileCard
             title="Documentation"
-            count={docs.length || undefined}
+            documents={docs}
+            fileHref={teamFile}
+            compact
+            emptyTitle="No documentation yet"
             action={
               <SheetButton label="Upload" title="Upload to This Project" className={`${BUTTON_SECONDARY} !min-h-9 whitespace-nowrap`}>
                 <LinkedUpload action={uploadMyDocument} fields={{ where: project.id }} />
               </SheetButton>
             }
           >
-            {docs.length ? (
-              <ul className="rows">
-                {docs.map((d) => (
-                  <LinkedDocRow key={d.id} doc={d} href={`/team/docs/${d.id}`} deleteAction={d.uploaded_by === user.id ? deleteMyDocument : null} />
-                ))}
-              </ul>
-            ) : (
-              <Empty title="No documentation yet">Keep the brief, designs, logins guide or handover notes here, for everyone on the project.</Empty>
-            )}
-          </Card>
+            Keep the brief, designs, logins guide or handover notes here, for everyone on the project.
+          </FileCard>
 
           <Card title="Team" count={members.length}>
             <ul className="rows">

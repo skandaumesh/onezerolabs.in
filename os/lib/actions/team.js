@@ -263,11 +263,12 @@ export async function deleteMyDocument(_prev, form) {
     if (!doc) return false
     await t.query('DELETE FROM documents WHERE id = $1', [id])
     await logChange(t, user, { action: 'delete', entity: 'document', entityId: id, summary: `Deleted ${doc.name}`, before: doc })
-    return true
+    return doc
   })
   if (!deleted) return { error: 'Only files you uploaded can be deleted.' }
   revalidatePath('/', 'layout')
-  return { ok: true }
+  // Back to where the file was, as from a folder in Documents.
+  redirect(deleted.project_id ? `/team/projects/${deleted.project_id}` : '/team/docs')
 }
 
 // --- notifications and profile ------------------------------------------------

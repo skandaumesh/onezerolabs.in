@@ -255,11 +255,14 @@ export const getOverview = async (userId, today) => {
 
 const DOCUMENT_SELECT = `
   SELECT d.id, d.name, d.mime, d.size, d.created_at, d.folder_id, d.company_id, d.person_id, d.project_id, d.uploaded_by,
-         f.name AS folder_name, c.name AS company_name, u.name AS uploaded_by_name
+         f.name AS folder_name, c.name AS company_name, u.name AS uploaded_by_name,
+         pj.name AS project_name, pe.name AS person_name
   FROM documents d
   LEFT JOIN folders f ON f.id = d.folder_id
   LEFT JOIN companies c ON c.id = d.company_id
-  LEFT JOIN users u ON u.id = d.uploaded_by`
+  LEFT JOIN users u ON u.id = d.uploaded_by
+  LEFT JOIN projects pj ON pj.id = d.project_id
+  LEFT JOIN users pe ON pe.id = d.person_id`
 
 export const getFolder = async (id) =>
   (await sql('SELECT id, name, parent_id FROM folders WHERE id = $1', [id]))[0] || null

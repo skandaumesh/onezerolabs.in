@@ -8,7 +8,8 @@ import { getInvoice, getSettings, listInvoiceItems } from '@/lib/queries'
 
 /**
  * The PDF of one invoice. This path is not under a page or the hub layout's
- * check, so it confirms the session itself.
+ * check, so it confirms the session itself. It opens in place, where the app
+ * draws it, and saves as a file when asked for with ?download.
  */
 export async function GET(request, { params }) {
   // Founders only: an employee's documents come through /team/docs, which checks they may see each one.
@@ -38,10 +39,11 @@ export async function GET(request, { params }) {
   const buffer = await renderInvoicePdf(pdfmake, { invoice, items, settings, logo })
 
   const name = (invoice.number ?? `draft-${invoice.bill_to_name}`).replace(/[^\w-]+/g, '-')
+  const inline = !new URL(request.url).searchParams.has('download')
   return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${name}.pdf"`,
+      'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename="${name}.pdf"`,
       'Cache-Control': 'private, no-store',
     },
   })
