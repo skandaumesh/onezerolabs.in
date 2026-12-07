@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Download, Info, Pencil } from 'lucide-react'
+import { Info, Pencil } from 'lucide-react'
 import { FileIcon } from '@/components/DocumentRows'
 import { ActionForm, ConfirmSubmit, Submit } from '@/components/forms'
 import { PdfViewer } from '@/components/PdfViewer'
 import { SheetButton } from '@/components/Sheet'
+import { SaveFile } from '@/components/SaveFile'
 import { ShareFile } from '@/components/ShareFile'
 import { BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_TILE, BUTTON_TILE_PRIMARY, Card, Field, Input, PageHeader, Select } from '@/components/ui'
 import { deleteDocument, updateDocument } from '@/lib/actions/documents'
@@ -159,10 +160,7 @@ export default async function DocumentPage({ params }) {
       <PageHeader back={back} eyebrow={where} title={doc.name} />
 
       <div className="mb-4 flex flex-wrap gap-2">
-        <a href={`${href}?download`} download={doc.name} className={isPdf || isImage ? button : BUTTON_TILE_PRIMARY}>
-          <Download size={16} aria-hidden="true" />
-          Download
-        </a>
+        <SaveFile href={`${href}?download`} fileName={doc.name} type={doc.mime} className={isPdf || isImage ? button : BUTTON_TILE_PRIMARY} />
         <ShareFile href={href} fileName={doc.name} title={doc.name} type={doc.mime} className={button} />
         <EditFile doc={doc} folders={folders} clients={clients} className={button} />
         {isPdf && (

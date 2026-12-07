@@ -1,8 +1,9 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { Download, Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { ActionForm, ConfirmSubmit, Submit } from '@/components/forms'
 import { PdfViewer } from '@/components/PdfViewer'
+import { SaveFile } from '@/components/SaveFile'
 import { ShareFile } from '@/components/ShareFile'
 import { SheetButton } from '@/components/Sheet'
 import { Badge, BUTTON_DANGER, BUTTON_PRIMARY, BUTTON_TILE, BUTTON_TILE_PRIMARY, Card, Field, Input, PageHeader } from '@/components/ui'
@@ -101,10 +102,7 @@ export default async function InvoicePage({ params }) {
             </ActionForm>
           </SheetButton>
         )}
-        <a href={`${pdfHref}?download`} download={pdfName} className={isDraft || canPay ? button : BUTTON_TILE_PRIMARY}>
-          <Download size={16} aria-hidden="true" />
-          Download
-        </a>
+        <SaveFile href={`${pdfHref}?download`} fileName={pdfName} className={isDraft || canPay ? button : BUTTON_TILE_PRIMARY} />
         <ShareFile href={pdfHref} fileName={pdfName} title={invoice.number ?? 'Invoice'} className={button} />
         {isDraft && (
           <Link href={`/invoices/${id}/edit`} className={button}>

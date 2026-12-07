@@ -2,8 +2,10 @@ package com.onezerolabs.os
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -13,6 +15,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.SystemClock
+import android.provider.MediaStore
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -29,6 +32,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -36,6 +40,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * The whole app is the OneZeroLabs OS website in a web view. What a website
@@ -193,17 +200,106 @@ class MainActivity : ComponentActivity() {
         return data.data?.let { arrayOf(it) }
     }
 
-    /** Invoices and documents save to Downloads, signed in as the person using the app. */
-    private fun download(url: String, userAgent: String, disposition: String?, mime: String?) {
-        if (!url.startsWith("http")) {
+    /**
+     * Invoices and documents save to Downloads, signed in as the person using the app,
+     * then offer to open. The app saves them itself: Android's download manager worked
+     * silently, and on some phones a tap on Download seemed to do nothing at all.
+     */
+    private fun download(url: String, userAgent: String?, disposition: String?, mime: String?, suggestedName: String? = null) {
+        val uri = Uri.parse(url)
+        // Only the app's own files, so the sign-in cookie never goes anywhere else.
+        if (!url.startsWith("http") || !isOurs(uri)) {
             Toast.makeText(this, "This file can’t be saved from here.", Toast.LENGTH_SHORT).show()
             return
         }
-        val name = URLUtil.guessFileName(url, disposition, mime)
+        val type = mime?.substringBefore(';')?.trim()?.ifEmpty { null } ?: "application/octet-stream"
+        val name = (suggestedName?.takeIf { it.isNotBlank() } ?: nameFrom(disposition) ?: URLUtil.guessFileName(url, disposition, type))
+            .replace(Regex("[\\\\/:*?\"<>|]"), "-")
+        val agent = userAgent ?: web.settings.userAgentString
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return legacyDownload(url, agent, type, name)
+
+        val cookie = CookieManager.getInstance().getCookie(url)
+        Toast.makeText(this, "Saving $name…", Toast.LENGTH_SHORT).show()
+        Thread {
+            val saved = runCatching { saveToDownloads(url, cookie, agent, name, type) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                saved.onSuccess { showSaved(name, it, type) }.onFailure { showSaveFailed(name) }
+            }
+        }.start()
+    }
+
+    /** The file's own name from the server, which Android's guess misses when it has spaces or other languages. */
+    private fun nameFrom(disposition: String?): String? {
+        if (disposition == null) return null
+        Regex("filename\\*=UTF-8''([^;]+)", RegexOption.IGNORE_CASE).find(disposition)?.let { return Uri.decode(it.groupValues[1].trim()) }
+        return Regex("filename=\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(disposition)?.groupValues?.get(1)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun saveToDownloads(url: String, cookie: String?, agent: String, name: String, type: String): Uri {
+        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+            cookie?.let { setRequestProperty("Cookie", it) }
+            setRequestProperty("User-Agent", agent)
+            connectTimeout = 20_000
+            readTimeout = 60_000
+            // A redirect means the session ended: never save the sign-in page as the file.
+            instanceFollowRedirects = false
+        }
+        try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${connection.responseCode}")
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, type)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val file = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IOException("Downloads is unavailable")
+            try {
+                val out = contentResolver.openOutputStream(file) ?: throw IOException("Downloads is unavailable")
+                out.use { sink -> connection.inputStream.use { it.copyTo(sink) } }
+                contentResolver.update(file, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                return file
+            } catch (e: Exception) {
+                contentResolver.delete(file, null, null) // no half-saved file left behind
+                throw e
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun showSaved(name: String, file: Uri, type: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Saved to Downloads")
+            .setMessage(name)
+            .setPositiveButton("Open") { _, _ -> openSaved(file, type) }
+            .setNegativeButton("Done", null)
+            .show()
+    }
+
+    private fun openSaved(file: Uri, type: String) {
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(file, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No app on this phone opens this file. It’s in Downloads.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showSaveFailed(name: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Couldn’t Save")
+            .setMessage("$name didn’t save. Check the connection and try again.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    /** Android 8 and 9 have no shared Downloads to write to directly, so the download manager saves there. */
+    private fun legacyDownload(url: String, agent: String, type: String, name: String) {
         val request = DownloadManager.Request(Uri.parse(url)).apply {
             CookieManager.getInstance().getCookie(url)?.let { addRequestHeader("Cookie", it) }
-            addRequestHeader("User-Agent", userAgent)
-            setMimeType(mime)
+            addRequestHeader("User-Agent", agent)
+            setMimeType(type)
             setTitle(name)
             setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
@@ -291,5 +387,9 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun isApp(): Boolean = true
+
+        /** The page's Download button, handed straight to the app instead of through a link. */
+        @JavascriptInterface
+        fun saveFile(url: String, name: String, mime: String) = runOnUiThread { download(url, null, null, mime, name) }
     }
 }
