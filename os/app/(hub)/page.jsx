@@ -1,21 +1,11 @@
 import Link from 'next/link'
-import { ChevronRight, LayoutGrid } from 'lucide-react'
-import { EverythingList } from '@/components/EverythingList'
-import { SheetButton } from '@/components/Sheet'
+import { CalendarDays, Clapperboard, Files, Images, IndianRupee, Landmark, NotebookPen, ReceiptText, Target, UsersRound } from 'lucide-react'
 import { TaskRow } from '@/components/TaskRow'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
 import { STAGE_LABEL } from '@/lib/constants.mjs'
-import { addDays, dueLabel, formatDay, hourIST, minutesIST, todayIST } from '@/lib/dates.mjs'
-import { formatINR, summariseIncome } from '@/lib/money.mjs'
-import { withBalance } from '@/lib/invoice.mjs'
-import { formatBytes } from '@/lib/documents.mjs'
-import { listMyDocs } from '@/lib/docs'
-import { summariseBank } from '@/lib/bank.mjs'
-import { goalState, periodStart } from '@/lib/goals.mjs'
-import { isUpcoming } from '@/lib/events.mjs'
-import { calendarItems, isOver } from '@/lib/schedules.mjs'
-import { getDocumentStats, getOverview, getSettings, listBankEntries, listContentPosts, listEarnings, listEvents, listGoals, listIncome, listInvoices, listMeetingsBetween, listSchedulesBetween, listUsers } from '@/lib/queries'
+import { dueLabel, formatDay, hourIST, todayIST } from '@/lib/dates.mjs'
+import { getOverview } from '@/lib/queries'
 
 export const metadata = { title: 'Overview' }
 
@@ -36,19 +26,35 @@ function Stat({ label, value, href, alert }) {
   )
 }
 
-/** The one button on Overview for every other part of the OS. */
-function EverythingLabel() {
+// Every part of the OS, as a button with its name and nothing else: what is
+// inside each shows once it is opened. Colours as on an iPhone: Calendar red,
+// Notes yellow, money in green, blue and indigo.
+const FEATURES = [
+  { href: '/schedules', title: 'Schedules', icon: CalendarDays, color: '#FF3B30' },
+  { href: '/goals', title: 'Goals', icon: Target, color: '#FF9500' },
+  { href: '/content', title: 'Content', icon: Clapperboard, color: '#AF52DE' },
+  { href: '/events', title: 'Events', icon: Images, color: '#FF2D55' },
+  { href: '/revenue', title: 'Revenue', icon: IndianRupee, color: '#34C759' },
+  { href: '/invoices', title: 'Invoices', icon: ReceiptText, color: '#007AFF' },
+  { href: '/bank', title: 'Bank', icon: Landmark, color: '#5856D6' },
+  { href: '/docs', title: 'Docs', icon: NotebookPen, color: '#E5A500' },
+  { href: '/documents', title: 'Documents', icon: Files, color: '#30B0C7' },
+  { href: '/people', title: 'Team', icon: UsersRound, color: '#8E8E93' },
+]
+
+/** The features as app icons, as on a phone's home screen: five to a row on a phone, all ten in one on a computer. */
+function FeatureButtons() {
   return (
-    <>
-      <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-fill text-white">
-        <LayoutGrid size={20} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-headline text-ink">Everything</span>
-        <span className="mt-0.5 block truncate text-foot text-muted">Schedules, Goals, Revenue, Invoices, Bank and more</span>
-      </span>
-      <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
-    </>
+    <nav aria-label="Features" className="mb-5 grid grid-cols-5 gap-x-1 gap-y-4 lg:grid-cols-10">
+      {FEATURES.map(({ href, title, icon: Icon, color }) => (
+        <Link key={href} href={href} className="press flex min-w-0 flex-col items-center gap-1.5 rounded-xl py-1">
+          <span aria-hidden="true" className="flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-[0.95rem] text-white shadow-[0_1px_2px_rgba(0,0,0,0.12)]" style={{ background: color }}>
+            <Icon size={26} strokeWidth={1.9} />
+          </span>
+          <span className="w-full truncate text-center text-cap font-medium text-ink">{title}</span>
+        </Link>
+      ))}
+    </nav>
   )
 }
 
@@ -70,101 +76,13 @@ function DateRow({ href, title, detail, due }) {
 export default async function OverviewPage() {
   const user = await requireUser()
   const today = todayIST()
-  const week = addDays(today, 6)
-  const [o, income, invoiceRows, settings, files, earnings, bankEntries, users, dayGoals, weekGoals, events, content, docs, schedules, meetings] = await Promise.all([
-    getOverview(user.id, today),
-    listIncome(),
-    listInvoices(),
-    getSettings(),
-    getDocumentStats(),
-    listEarnings(),
-    listBankEntries(),
-    listUsers(),
-    listGoals('day', today),
-    listGoals('week', periodStart('week', today)),
-    listEvents(),
-    listContentPosts(),
-    listMyDocs(user.id),
-    listSchedulesBetween(today, week, user.id),
-    listMeetingsBetween(today, week, user.id),
-  ])
-  const bank = summariseBank({ earnings, entries: bankEntries, users, today })
-  const totals = summariseIncome(income)
-  const invoices = invoiceRows.map((inv) => withBalance(inv, settings))
-  const toCollect = invoices.filter((i) => i.status === 'issued').reduce((sum, i) => sum + i.balance, 0)
-  const nextEvent = events.filter((e) => isUpcoming(e, today, minutesIST())).sort((a, b) => a.happened_on.localeCompare(b.happened_on))[0]
-  const todaysPost = content.find((p) => p.post_date === today && !p.done_at)
-  const contentDetail = todaysPost
-    ? `Today: ${todaysPost.topic}`
-    : content.length
-      ? `${content.filter((p) => p.done_at).length} of ${content.length} posts done`
-      : 'Social media calendar'
-  // The next thing on this founder's calendar this week, finished meetings and ones gone by left out.
-  const nextUp = calendarItems({ schedules, meetings, from: today, to: week }).find((i) => !i.done && !isOver(i, today, minutesIST()))
-  const scheduleDetail = nextUp ? `Next: ${nextUp.title}, ${dueLabel(nextUp.day, today, nextUp.start).text}` : 'Nothing this week'
-  const goalCount = (goals) => `${goals.filter((g) => goalState(g).done).length} of ${goals.length}`
-  const goalDetail = [dayGoals.length && `Today ${goalCount(dayGoals)}`, weekGoals.length && `This week ${goalCount(weekGoals)}`].filter(Boolean).join(' · ')
-
-  // Behind the one Everything button, so Overview opens on what needs doing.
-  // Colours as on an iPhone: Calendar red, Notes yellow, money green and blue.
-  const everything = [
-    {
-      title: 'Plan',
-      items: [
-        { href: '/schedules', title: 'Schedules', icon: 'CalendarDays', color: '#FF3B30', detail: scheduleDetail },
-        { href: '/goals', title: 'Goals', icon: 'Target', color: '#FF9500', detail: goalDetail || 'Daily, weekly, monthly, yearly' },
-        { href: '/content', title: 'Content', icon: 'Clapperboard', color: '#AF52DE', detail: contentDetail },
-        {
-          href: '/events',
-          title: 'Events',
-          icon: 'Images',
-          color: '#FF2D55',
-          detail: nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events',
-        },
-      ],
-    },
-    {
-      title: 'Money',
-      items: [
-        {
-          href: '/revenue',
-          title: 'Revenue',
-          icon: 'IndianRupee',
-          color: '#34C759',
-          detail: income.length ? `${formatINR(totals.monthly)} a month · ${formatINR(totals.projectValue)} in projects` : 'No income recorded yet',
-        },
-        { href: '/invoices', title: 'Invoices', icon: 'ReceiptText', color: '#007AFF', detail: invoices.length ? `${formatINR(toCollect)} to collect` : 'No invoices yet' },
-        {
-          href: '/bank',
-          title: 'Bank',
-          icon: 'Landmark',
-          color: '#5856D6',
-          detail:
-            earnings.length || bankEntries.length
-              ? `${formatINR(bank.balance)} in the bank${bank.toPay > 0 ? ` · ${formatINR(bank.toPay)} to pay in` : ''}`
-              : 'The company fund',
-        },
-      ],
-    },
-    {
-      title: 'Files and team',
-      items: [
-        { href: '/docs', title: 'Docs', icon: 'NotebookPen', color: '#E5A500', detail: docs.length ? `${docs.length === 1 ? '1 doc' : `${docs.length} docs`}, written together` : 'Write ideas together' },
-        {
-          href: '/documents',
-          title: 'Documents',
-          icon: 'Files',
-          color: '#30B0C7',
-          detail: files.files ? `${files.files === 1 ? '1 file' : `${files.files} files`} · ${formatBytes(files.bytes)}` : 'Agreements and quotations',
-        },
-        { href: '/people', title: 'Team', icon: 'UsersRound', color: '#8E8E93', detail: 'Employees, their tasks and goals' },
-      ],
-    },
-  ]
+  const o = await getOverview(user.id, today)
 
   return (
     <>
       <PageHeader eyebrow={formatDay(today, today)} title={`${greeting()}, ${user.name}`} />
+
+      <FeatureButtons />
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Active projects" value={o.active_projects} href="/projects" />
@@ -172,10 +90,6 @@ export default async function OverviewPage() {
         <Stat label="Overdue tasks" value={o.overdue_tasks} href="#today" alert />
         <Stat label="Follow-ups due" value={o.follow_ups_due} href="#follow-ups" alert />
       </div>
-
-      <SheetButton label={<EverythingLabel />} title="Everything" className="press card-surface mb-4 flex w-full items-center gap-3 rounded-card bg-surface p-4 text-left md:px-5">
-        <EverythingList groups={everything} />
-      </SheetButton>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card id="today" title="Today’s priorities" count={o.attention.length}>
