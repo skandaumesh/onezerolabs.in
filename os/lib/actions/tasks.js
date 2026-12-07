@@ -9,17 +9,30 @@ import { sql, tx } from '@/lib/db.mjs'
 import { taskChanged, tasksMoved } from '@/lib/notify'
 import { flipTask } from '@/lib/task-tick'
 import { day, oneOf, text, time, uuid } from '@/lib/forms'
-import { parseMeetLink } from '@/lib/meet.mjs'
+import { looksLikeMeeting, parseMeetLink } from '@/lib/meet.mjs'
 import { parseTask, whenText } from '@/lib/parse-task.mjs'
 
 const RECUR_NEEDS_DATE = 'A repeating task needs a due date to count from.'
 const TIME_NEEDS_DATE = 'Choose a date to go with that time.'
+const MEETING_NEEDS_DATE = 'Choose the meeting’s date, so it goes on the Schedules calendar.'
 
 /** "both", one founder, or nobody, from the Assign to choice. */
 const assignment = (form) =>
   text(form, 'assignee_id') === 'both' ? { assigneeId: null, forBoth: true } : { assigneeId: uuid(form, 'assignee_id'), forBoth: false }
+
+/**
+ * Task or Meeting, as chosen at the top of the form. A meeting goes on the
+ * Schedules calendar on its date, so it needs one; only a meeting keeps a Meet link.
+ */
+const meetingFrom = (form, dueDate) => {
+  const isMeeting = text(form, 'kind') === 'meeting'
+  if (!isMeeting) return { isMeeting, link: null }
+  if (!dueDate) return { error: MEETING_NEEDS_DATE }
+  const meet = parseMeetLink(text(form, 'meet_link'))
+  return meet.error ? { error: meet.error } : { isMeeting, link: meet.link }
+}
 // What a notice about a task needs to know.
-const NOTICE_FIELDS = `id, title, assignee_id, for_both, due_date, to_char(due_time, 'HH24:MI') AS due_time, meet_link`
+const NOTICE_FIELDS = `id, title, assignee_id, for_both, due_date, to_char(due_time, 'HH24:MI') AS due_time, meet_link, is_meeting`
 
 export async function createTask(_prev, form) {
   const user = await requireUser()
@@ -30,13 +43,13 @@ export async function createTask(_prev, form) {
   if (!title) return { error: 'Enter what needs doing.' }
   if (recurrence !== 'none' && !dueDate) return { error: RECUR_NEEDS_DATE }
   if (dueTime && !dueDate) return { error: TIME_NEEDS_DATE }
-  const meet = parseMeetLink(text(form, 'meet_link'))
+  const meet = meetingFrom(form, dueDate)
   if (meet.error) return { error: meet.error }
   const { assigneeId, forBoth } = assignment(form)
 
   const [task] = await sql(
-    `INSERT INTO tasks (project_id, title, assignee_id, for_both, created_by, priority, due_date, due_time, recurrence, meet_link)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${NOTICE_FIELDS}`,
+    `INSERT INTO tasks (project_id, title, assignee_id, for_both, created_by, priority, due_date, due_time, recurrence, meet_link, is_meeting)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ${NOTICE_FIELDS}`,
     [
       uuid(form, 'project_id'),
       title,
@@ -48,6 +61,7 @@ export async function createTask(_prev, form) {
       dueTime,
       recurrence,
       meet.link,
+      meet.isMeeting,
     ]
   )
   await taskChanged(user, task)
@@ -67,10 +81,12 @@ export async function quickAddTask(_prev, form) {
   const task = parseTask(said, { today, minutesNow: minutesIST(), users, meId: user.id })
   if (!task.title) return { error: `I heard “${said}” but not what the task is. Try saying it again.` }
 
+  // "Meeting with Asha tomorrow at 4" is a meeting, so it goes on the Schedules calendar too.
+  const isMeeting = Boolean(task.dueDate) && looksLikeMeeting(task.title)
   const [row] = await sql(
-    `INSERT INTO tasks (title, assignee_id, for_both, created_by, priority, due_date, due_time, recurrence)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${NOTICE_FIELDS}`,
-    [task.title, task.assigneeId, task.forBoth, user.id, task.priority, task.dueDate, task.dueTime, task.recurrence]
+    `INSERT INTO tasks (title, assignee_id, for_both, created_by, priority, due_date, due_time, recurrence, is_meeting)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING ${NOTICE_FIELDS}`,
+    [task.title, task.assigneeId, task.forBoth, user.id, task.priority, task.dueDate, task.dueTime, task.recurrence, isMeeting]
   )
   await taskChanged(user, row)
   revalidatePath('/', 'layout')
@@ -120,7 +136,7 @@ export async function updateTask(_prev, form) {
   if (!title) return { error: 'Enter what needs doing.' }
   if (recurrence !== 'none' && !dueDate) return { error: RECUR_NEEDS_DATE }
   if (dueTime && !dueDate) return { error: TIME_NEEDS_DATE }
-  const meet = parseMeetLink(text(form, 'meet_link'))
+  const meet = meetingFrom(form, dueDate)
   if (meet.error) return { error: meet.error }
   const { assigneeId, forBoth } = assignment(form)
   if (blockedBy && (await wouldCycle(id, blockedBy))) {
@@ -132,7 +148,7 @@ export async function updateTask(_prev, form) {
   const [task] = await sql(
     `UPDATE tasks
      SET title = $2, notes = $3, assignee_id = $4, priority = $5, due_date = $6,
-         approval = $7, recurrence = $8, blocked_by = $9, due_time = $10, for_both = $11, meet_link = $12
+         approval = $7, recurrence = $8, blocked_by = $9, due_time = $10, for_both = $11, meet_link = $12, is_meeting = $13
      WHERE id = $1 RETURNING ${NOTICE_FIELDS}`,
     [
       id,
@@ -147,6 +163,7 @@ export async function updateTask(_prev, form) {
       dueTime,
       forBoth,
       meet.link,
+      meet.isMeeting,
     ]
   )
   if (task) await taskChanged(user, task, before)

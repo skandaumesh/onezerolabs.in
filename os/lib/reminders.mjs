@@ -32,7 +32,9 @@ export const remindersFor = (tasks, userId, nowMs) =>
     .map((t) => {
       const at = istMoment(t.due_date, t.due_time ?? MORNING)
       const where = [t.meet_link ? 'Google Meet' : null, t.company_name, t.project_name].filter(Boolean).join(' · ')
-      const when = t.due_time ? `Due now, ${formatTime(t.due_time)}` : 'Due today'
+      const when = t.is_meeting
+        ? t.due_time ? `Meeting now, ${formatTime(t.due_time)}` : 'Meeting today'
+        : t.due_time ? `Due now, ${formatTime(t.due_time)}` : 'Due today'
       return { id: numberFor(`${t.id}@${at}`), at, title: t.title, body: where ? `${when} · ${where}` : when, url: `/tasks/${t.id}` }
     })
     .filter((r) => r.at > nowMs)
@@ -51,7 +53,8 @@ export const assignmentNotices = ({ actor, task, before = null, users }) => {
   const recipients = people(task).filter((id) => id !== actor.id && !had.has(id))
   if (!recipients.length) return []
 
-  const meeting = MEETING.test(task.title) || (task.for_both && /\bcall\b/i.test(task.title))
+  // Marked as a meeting in the form; a task from before that, by its name.
+  const meeting = task.is_meeting ?? (MEETING.test(task.title) || (task.for_both && /\bcall\b/i.test(task.title)))
   const title = task.for_both
     ? meeting
       ? `${actor.name} scheduled a meeting for you both`

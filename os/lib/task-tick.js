@@ -32,8 +32,8 @@ export async function flipTask(id) {
       const today = todayIST()
       const from = task.recurrence === 'daily' && task.due_date < today ? today : task.due_date
       await t.query(
-        `INSERT INTO tasks (project_id, title, notes, assignee_id, created_by, priority, due_date, approval, recurrence, due_time, for_both, meet_link)
-         VALUES ($1, $2, $3, $4, $5, $6, ($7::date + $8::interval)::date, $9, $10, $11, $12, $13)`,
+        `INSERT INTO tasks (project_id, title, notes, assignee_id, created_by, priority, due_date, approval, recurrence, due_time, for_both, meet_link, is_meeting)
+         VALUES ($1, $2, $3, $4, $5, $6, ($7::date + $8::interval)::date, $9, $10, $11, $12, $13, $14)`,
         [
           task.project_id,
           task.title,
@@ -48,6 +48,7 @@ export async function flipTask(id) {
           task.due_time,
           task.for_both,
           task.meet_link,
+          task.is_meeting,
         ]
       )
     }

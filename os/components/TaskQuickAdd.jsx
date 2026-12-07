@@ -1,5 +1,5 @@
 import { ActionForm, Submit } from '@/components/forms'
-import { MeetField } from '@/components/MeetField'
+import { MeetingChoice } from '@/components/MeetField'
 import { BUTTON_PRIMARY, Field, Input, Select } from '@/components/ui'
 import { createTask } from '@/lib/actions/tasks'
 import { PRIORITIES } from '@/lib/constants.mjs'
@@ -7,7 +7,8 @@ import { PRIORITIES } from '@/lib/constants.mjs'
 /**
  * Captures a task inside a sheet. It stays open and clears after each one, so a
  * project's checklist can be typed in one go. Pass `projectId` to fix the
- * project, or `projects` to offer a choice.
+ * project, or `projects` to offer a choice. Choosing Meeting at the top puts it
+ * on the Schedules calendar too.
  */
 export function TaskQuickAdd({ users, projectId, projects, defaultAssignee }) {
   return (
@@ -16,7 +17,7 @@ export function TaskQuickAdd({ users, projectId, projects, defaultAssignee }) {
       <div className="col-span-2">
         <Input name="title" required aria-label="What needs doing" placeholder="What needs doing?" autoComplete="off" data-autofocus />
       </div>
-      <MeetField className="col-span-2" />
+      <MeetingChoice followTitle className="col-span-2" />
       {projects && (
         <div className="col-span-2">
           <Field label="Project">

@@ -610,4 +610,41 @@ export const migrations = [
       CREATE INDEX doc_members_user_idx ON doc_members (user_id);
     `,
   },
+  {
+    version: 19,
+    sql: `
+      -- Schedules: one calendar of everything on the founders' days. A task
+      -- marked as a meeting shows on it by itself, on its date; anything else (a
+      -- site visit, travel, a class) is added to the calendar as a schedule.
+      ALTER TABLE tasks ADD COLUMN is_meeting boolean NOT NULL DEFAULT false;
+      -- Until now a task was a meeting if it had a Meet link, or an open, dated
+      -- task whose name said so; the form asked those for a Meet link.
+      UPDATE tasks SET is_meeting = true
+      WHERE meet_link IS NOT NULL
+         OR (done_at IS NULL AND due_date IS NOT NULL
+             AND title ~* '\\m(meet|meeting|meetings|call|calls|catch[- ]?up|demo|interview|sync|stand-?up|discussion)\\M');
+      CREATE INDEX tasks_meetings_idx ON tasks (due_date) WHERE is_meeting;
+
+      CREATE TABLE schedules (
+        id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+        title        text NOT NULL CHECK (length(btrim(title)) > 0),
+        starts_on    date NOT NULL,
+        start_time   time,
+        end_time     time,
+        place        text,
+        meet_link    text CHECK (meet_link IS NULL OR meet_link LIKE 'https://meet.google.com/%'),
+        notes        text,
+        repeats      text NOT NULL DEFAULT 'none' CHECK (repeats IN ('none', 'daily', 'weekly', 'monthly', 'yearly')),
+        repeat_until date,
+        owner_id     uuid REFERENCES users (id) ON DELETE SET NULL,
+        for_both     boolean NOT NULL DEFAULT false,
+        created_by   uuid REFERENCES users (id) ON DELETE SET NULL,
+        created_at   timestamptz NOT NULL DEFAULT now(),
+        CONSTRAINT schedule_ends_after_it_starts CHECK (end_time IS NULL OR (start_time IS NOT NULL AND end_time > start_time)),
+        CONSTRAINT schedule_both_means_no_one_person CHECK (NOT for_both OR owner_id IS NULL),
+        CONSTRAINT repeats_until_after_the_start CHECK (repeat_until IS NULL OR (repeats <> 'none' AND repeat_until >= starts_on))
+      );
+      CREATE INDEX schedules_starts_on_idx ON schedules (starts_on);
+    `,
+  },
 ]

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, CircleUser, Clapperboard, Files, FolderKanban, Images, IndianRupee, Landmark, LayoutDashboard, ListChecks, NotebookPen, ReceiptText, Target, Users, UsersRound } from 'lucide-react'
+import { Bell, CalendarDays, CircleUser, Clapperboard, Files, FolderKanban, Images, IndianRupee, Landmark, LayoutDashboard, ListChecks, NotebookPen, ReceiptText, Target, Users, UsersRound } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { Avatar } from '@/components/ui'
 
@@ -15,6 +15,8 @@ const ITEMS = [
 ]
 
 // In the desktop sidebar. Phones keep to five tabs, so there they open from Overview.
+// Everything on the founders' days, with meetings from Tasks.
+const SCHEDULES = { href: '/schedules', label: 'Schedules', icon: CalendarDays }
 const GOALS = { href: '/goals', label: 'Goals', icon: Target }
 // The employees, and what each is working on.
 const TEAM = { href: '/people', label: 'Team', icon: UsersRound }
@@ -66,7 +68,7 @@ export function SidebarNav({ userName, userPhoto = null, unread = 0 }) {
   return (
     <MotionConfig reducedMotion="user">
       <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col gap-0.5 px-3 pb-3">
-        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1), GOALS, TEAM, DOCS, CONTENT, REVENUE, INVOICES, BANK, DOCUMENTS, EVENTS].map(({ href, label, icon: Icon }) => {
+        {[ITEMS[0], NOTIFICATIONS, ...ITEMS.slice(1), SCHEDULES, GOALS, TEAM, DOCS, CONTENT, REVENUE, INVOICES, BANK, DOCUMENTS, EVENTS].map(({ href, label, icon: Icon }) => {
           const active = isActive(href)
           return (
             <Link
@@ -110,7 +112,7 @@ export function SidebarNav({ userName, userPhoto = null, unread = 0 }) {
 /** The phone's tab bar: a floating glass bar with the page scrolling under it. */
 export function TabBar() {
   // Revenue and Invoices open from Overview on phones, so that tab stays lit on them.
-  const { isActive, onNavigate } = useActiveItem({ '/': [NOTIFICATIONS.href, GOALS.href, TEAM.href, CONTENT.href, REVENUE.href, INVOICES.href, BANK.href, DOCUMENTS.href, EVENTS.href] })
+  const { isActive, onNavigate } = useActiveItem({ '/': [NOTIFICATIONS.href, SCHEDULES.href, GOALS.href, TEAM.href, CONTENT.href, REVENUE.href, INVOICES.href, BANK.href, DOCUMENTS.href, EVENTS.href] })
   return (
     <MotionConfig reducedMotion="user">
       <nav

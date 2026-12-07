@@ -6,6 +6,7 @@ import { sql } from '@/lib/db.mjs'
 import { whenText } from '@/lib/parse-task.mjs'
 import { pushTo } from '@/lib/push.mjs'
 import { assignmentNotices } from '@/lib/reminders.mjs'
+import { scheduleNotices } from '@/lib/schedules.mjs'
 
 const allUserIds = async () => (await sql('SELECT id FROM users WHERE active')).map((u) => u.id)
 
@@ -82,5 +83,33 @@ export async function eventChanged(actor, event, isNew) {
 /** After the content calendar changes: phones set their 5 pm reminders again. */
 export async function contentChanged() {
   const ids = await allUserIds()
+  after(() => pushTo(ids, { type: 'sync' }))
+}
+
+/**
+ * After a schedule is added or changed: tells a founder newly put on it, in the
+ * app and on their phone, and has the founders' phones set their reminders again.
+ */
+export async function scheduleChanged(actor, schedule, before = null) {
+  const users = await founders()
+  const notices = scheduleNotices({ actor, schedule, before, users })
+  const body = [schedule.title, whenText(schedule.starts_on, schedule.start_time, todayIST()), schedule.place].filter(Boolean).join(' · ')
+  const saved = []
+  for (const n of notices) {
+    const [row] = await sql(
+      `INSERT INTO notifications (user_id, kind, title, body, url, actor_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [n.userId, n.kind, n.title, body, n.url, actor.id]
+    )
+    saved.push({ ...n, id: row.id })
+  }
+  after(async () => {
+    for (const n of saved) await pushTo([n.userId], { type: 'notify', id: n.id, title: n.title, body, url: n.url })
+    await pushTo(users.map((u) => u.id), { type: 'sync' })
+  })
+}
+
+/** After a schedule is deleted: only the founders' reminders change. */
+export async function schedulesMoved() {
+  const ids = (await founders()).map((u) => u.id)
   after(() => pushTo(ids, { type: 'sync' }))
 }

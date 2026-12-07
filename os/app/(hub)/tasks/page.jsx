@@ -1,7 +1,9 @@
+import Link from 'next/link'
+import { CalendarDays } from 'lucide-react'
 import { SheetButton } from '@/components/Sheet'
 import { TaskQuickAdd } from '@/components/TaskQuickAdd'
 import { TaskRow } from '@/components/TaskRow'
-import { BUTTON_PRIMARY, Card, Empty, PageHeader, Tabs } from '@/components/ui'
+import { BUTTON_PRIMARY, BUTTON_SECONDARY, Card, Empty, PageHeader, Tabs } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
 import { addDays, todayIST } from '@/lib/dates.mjs'
 import { isUuid } from '@/lib/forms'
@@ -55,9 +57,15 @@ export default async function TasksPage({ searchParams }) {
       <PageHeader
         title="Tasks"
         action={
-          <SheetButton label="New task" title="New task" className={BUTTON_PRIMARY}>
-            <TaskQuickAdd users={users} projects={projects} defaultAssignee={bothOnly ? 'both' : user.id} />
-          </SheetButton>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/schedules" className={BUTTON_SECONDARY}>
+              <CalendarDays size={17} aria-hidden="true" />
+              Schedules
+            </Link>
+            <SheetButton label="New task" title="New task" className={BUTTON_PRIMARY}>
+              <TaskQuickAdd users={users} projects={projects} defaultAssignee={bothOnly ? 'both' : user.id} />
+            </SheetButton>
+          </div>
         }
       />
 

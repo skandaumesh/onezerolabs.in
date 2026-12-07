@@ -18,7 +18,7 @@ export const listTeam = () =>
 
 const TASK_SELECT = `
   SELECT t.id, t.title, t.notes, t.priority, t.due_date, to_char(t.due_time, 'HH24:MI') AS due_time, t.done_at, t.approval, t.recurrence,
-         t.project_id, t.blocked_by, t.assignee_id, t.for_both, t.meet_link, t.created_by,
+         t.project_id, t.blocked_by, t.assignee_id, t.for_both, t.meet_link, t.is_meeting, t.created_by,
          CASE WHEN t.for_both THEN 'Both' ELSE u.name END AS assignee_name, cr.name AS created_by_name,
          p.name AS project_name,
          c.id AS company_id, c.name AS company_name,
@@ -439,7 +439,7 @@ export const listUnreadSince = (userId, since) =>
 /** Open tasks due within the next `days` days, with what a reminder needs to say. */
 export const listTasksToRemind = (days) =>
   sql(
-    `SELECT t.id, t.title, t.due_date, to_char(t.due_time, 'HH24:MI') AS due_time, t.done_at, t.meet_link,
+    `SELECT t.id, t.title, t.due_date, to_char(t.due_time, 'HH24:MI') AS due_time, t.done_at, t.meet_link, t.is_meeting,
             t.assignee_id, t.for_both, t.created_by, p.name AS project_name, c.name AS company_name
      FROM tasks t
      LEFT JOIN projects p ON p.id = t.project_id
@@ -458,6 +458,38 @@ export const listEventsToRemind = (days) =>
      FROM events WHERE happened_on BETWEEN $1::date AND $1::date + $2::int`,
     [todayIST(), days + 1]
   )
+
+// --- schedules ---------------------------------------------------------------
+
+const SCHEDULE_SELECT = `
+  SELECT s.id, s.title, s.starts_on, to_char(s.start_time, 'HH24:MI') AS start_time, to_char(s.end_time, 'HH24:MI') AS end_time,
+         s.place, s.meet_link, s.notes, s.repeats, s.repeat_until, s.owner_id, s.for_both, s.created_by, s.created_at,
+         CASE WHEN s.for_both THEN 'Both' ELSE u.name END AS owner_name, cr.name AS created_by_name
+  FROM schedules s
+  LEFT JOIN users u ON u.id = s.owner_id
+  LEFT JOIN users cr ON cr.id = s.created_by`
+
+/**
+ * Schedules that may fall between two days: one-off ones on a day in between,
+ * and repeating ones that have started and not yet stopped. Which days each
+ * repeating one falls on is worked out by occurrences() in lib/schedules.mjs.
+ * Whose works as for tasks: one founder's (with those for both), both, or all.
+ */
+export const listSchedulesBetween = (from, to, ownerId = null, bothOnly = false) =>
+  sql(
+    `${SCHEDULE_SELECT}
+     WHERE s.starts_on <= $2::date
+       AND CASE WHEN s.repeats = 'none' THEN s.starts_on >= $1::date ELSE (s.repeat_until IS NULL OR s.repeat_until >= $1::date) END
+       AND CASE WHEN $4::boolean THEN s.for_both ELSE ($3::uuid IS NULL OR s.owner_id = $3::uuid OR s.for_both) END
+     ORDER BY s.starts_on, s.start_time NULLS FIRST, s.title`,
+    [from, to, ownerId, bothOnly]
+  )
+
+export const getSchedule = async (id) => (await sql(`${SCHEDULE_SELECT} WHERE s.id = $1`, [id]))[0] || null
+
+/** Tasks marked as meetings, dated between two days, finished or not: they are on the calendar too. */
+export const listMeetingsBetween = (from, to, assigneeId = null, bothOnly = false) =>
+  sql(`${TASK_SELECT} WHERE t.is_meeting AND t.due_date BETWEEN $3::date AND $4::date AND ${WHOSE} ${TASK_ORDER}`, [assigneeId, bothOnly, from, to])
 
 // --- content calendar --------------------------------------------------------
 

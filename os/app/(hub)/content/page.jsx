@@ -5,6 +5,7 @@ import { ContentRow, FORMAT_ICON } from '@/components/ContentRow'
 import { SheetButton } from '@/components/Sheet'
 import { BUTTON_PRIMARY, BUTTON_SECONDARY, Card, Empty, PageHeader, Tabs } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
+import { monthFrom, monthGrid, monthName, shiftMonth, WEEKDAYS } from '@/lib/calendar.mjs'
 import { addDays, todayIST } from '@/lib/dates.mjs'
 import { isUuid } from '@/lib/forms'
 import { listContentPosts, listUsers } from '@/lib/queries'
@@ -12,27 +13,6 @@ import { listContentPosts, listUsers } from '@/lib/queries'
 export const metadata = { title: 'Content' }
 
 const ARROW = 'press flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-fill text-ink hover:bg-fill-hover'
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-const monthName = (ym) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${ym}-01T00:00:00Z`))
-const shiftMonth = (ym, n) => {
-  const [y, m] = ym.split('-').map(Number)
-  const t = y * 12 + (m - 1) + n
-  return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}`
-}
-
-/** The month as weeks of seven days, Monday first, padded with the days around it. */
-const monthGrid = (ym) => {
-  const first = `${ym}-01`
-  const weekday = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7
-  let day = addDays(first, -weekday)
-  const weeks = []
-  do {
-    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(day, i)))
-    day = addDays(day, 7)
-  } while (day.slice(0, 7) === ym)
-  return weeks
-}
 
 /** A month of posts as a calendar, as Notion's calendar view. Each post opens its page. */
 function CalendarView({ posts, month, today, href }) {
@@ -104,7 +84,7 @@ export default async function ContentPage({ searchParams }) {
 
   const who = params.who === 'all' || params.who === 'both' || isUuid(params.who) ? params.who : 'all'
   const view = params.view === 'calendar' ? 'calendar' : 'list'
-  const month = /^\d{4}-\d{2}$/.test(params.month ?? '') ? params.month : today.slice(0, 7)
+  const month = monthFrom(params.month, today)
   const ownerId = who === 'all' || who === 'both' ? null : who === 'me' ? user.id : who
   const posts = await listContentPosts(ownerId, who === 'both')
 

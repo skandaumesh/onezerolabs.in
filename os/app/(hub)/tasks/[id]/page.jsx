@@ -1,12 +1,14 @@
 import { notFound } from 'next/navigation'
 import { Trash2 } from 'lucide-react'
 import { ActionForm, CheckButton, ConfirmSubmit, Submit } from '@/components/forms'
-import { JoinMeet, MeetField } from '@/components/MeetField'
+import Link from 'next/link'
+import { JoinMeet, MeetingChoice } from '@/components/MeetField'
 import { TaskCheck } from '@/components/TaskRow'
 import {
   BUTTON_DANGER,
   BUTTON_PRIMARY,
   BUTTON_SECONDARY,
+  BUTTON_TEXT,
   Card,
   Empty,
   Field,
@@ -75,6 +77,11 @@ export default async function TaskPage({ params }) {
               <span className="min-w-0 flex-1 basis-40 text-body text-ink md:text-sub">
                 {task.done_at ? 'Finished' : task.is_blocked ? `Waiting on ${task.blocker_title}` : 'Tap to mark done'}
               </span>
+              {task.is_meeting && task.due_date && (
+                <Link href={`/schedules?month=${task.due_date.slice(0, 7)}&day=${task.due_date}`} className={BUTTON_TEXT}>
+                  See in Schedules
+                </Link>
+              )}
             </div>
           </Card>
 
@@ -141,7 +148,7 @@ export default async function TaskPage({ params }) {
               <Field label="Title">
                 <Input name="title" required defaultValue={task.title} />
               </Field>
-              <MeetField defaultValue={task.meet_link ?? ''} title={task.title} />
+              <MeetingChoice defaultMeeting={task.is_meeting} defaultLink={task.meet_link ?? ''} />
               <Field label="Assigned to">
                 <Select
                   name="assignee_id"

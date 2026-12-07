@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Hourglass, ListTree, Repeat } from 'lucide-react'
+import { CalendarDays, Hourglass, ListTree, Repeat } from 'lucide-react'
 import { CheckButton } from '@/components/forms'
 import { JoinMeet } from '@/components/MeetField'
 import { Badge } from '@/components/ui'
@@ -44,6 +44,12 @@ export function TaskRow({ task, today, showProject = true }) {
             </span>
           )}
           {task.assignee_name && <span>{task.assignee_name}</span>}
+          {task.is_meeting && (
+            <span className="inline-flex items-center gap-1">
+              <CalendarDays size={13} aria-hidden="true" />
+              Meeting
+            </span>
+          )}
           {!done && task.priority in PRIORITY_TONE && (
             <Badge tone={PRIORITY_TONE[task.priority]}>{PRIORITY_LABEL[task.priority]}</Badge>
           )}

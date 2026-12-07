@@ -22,7 +22,7 @@ import { flipTask } from '@/lib/task-tick'
 // documents and their projects. A founders' task "for both" is never theirs.
 
 const TIME_NEEDS_DATE = 'Choose a date to go with that time.'
-const NOTICE_FIELDS = `id, title, assignee_id, for_both, due_date, to_char(due_time, 'HH24:MI') AS due_time, meet_link`
+const NOTICE_FIELDS = `id, title, assignee_id, for_both, due_date, to_char(due_time, 'HH24:MI') AS due_time, meet_link, is_meeting`
 
 /** Someone active on the team, founder or employee: who a task can be given to. */
 const findPerson = async (id) => (id ? ((await sql('SELECT id FROM users WHERE id = $1 AND active', [id]))[0] ?? null) : null)

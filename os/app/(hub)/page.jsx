@@ -4,7 +4,7 @@ import { TaskRow } from '@/components/TaskRow'
 import { Badge, Card, Empty, PageHeader } from '@/components/ui'
 import { requireUser } from '@/lib/auth'
 import { STAGE_LABEL } from '@/lib/constants.mjs'
-import { dueLabel, formatDay, hourIST, minutesIST, todayIST } from '@/lib/dates.mjs'
+import { addDays, dueLabel, formatDay, hourIST, minutesIST, todayIST } from '@/lib/dates.mjs'
 import { formatINR, summariseIncome } from '@/lib/money.mjs'
 import { withBalance } from '@/lib/invoice.mjs'
 import { formatBytes } from '@/lib/documents.mjs'
@@ -12,7 +12,8 @@ import { listMyDocs } from '@/lib/docs'
 import { summariseBank } from '@/lib/bank.mjs'
 import { goalState, periodStart } from '@/lib/goals.mjs'
 import { isUpcoming } from '@/lib/events.mjs'
-import { getDocumentStats, getOverview, getSettings, listBankEntries, listContentPosts, listEarnings, listEvents, listGoals, listIncome, listInvoices, listUsers } from '@/lib/queries'
+import { calendarItems, isOver } from '@/lib/schedules.mjs'
+import { getDocumentStats, getOverview, getSettings, listBankEntries, listContentPosts, listEarnings, listEvents, listGoals, listIncome, listInvoices, listMeetingsBetween, listSchedulesBetween, listUsers } from '@/lib/queries'
 
 export const metadata = { title: 'Overview' }
 
@@ -63,7 +64,8 @@ function DateRow({ href, title, detail, due }) {
 export default async function OverviewPage() {
   const user = await requireUser()
   const today = todayIST()
-  const [o, income, invoiceRows, settings, files, earnings, bankEntries, users, dayGoals, weekGoals, events, content, docs] = await Promise.all([
+  const week = addDays(today, 6)
+  const [o, income, invoiceRows, settings, files, earnings, bankEntries, users, dayGoals, weekGoals, events, content, docs, schedules, meetings] = await Promise.all([
     getOverview(user.id, today),
     listIncome(),
     listInvoices(),
@@ -77,6 +79,8 @@ export default async function OverviewPage() {
     listEvents(),
     listContentPosts(),
     listMyDocs(user.id),
+    listSchedulesBetween(today, week, user.id),
+    listMeetingsBetween(today, week, user.id),
   ])
   const bank = summariseBank({ earnings, entries: bankEntries, users, today })
   const totals = summariseIncome(income)
@@ -89,6 +93,9 @@ export default async function OverviewPage() {
     : content.length
       ? `${content.filter((p) => p.done_at).length} of ${content.length} posts done`
       : 'Social media calendar'
+  // The next thing on this founder's calendar this week, finished meetings and ones gone by left out.
+  const nextUp = calendarItems({ schedules, meetings, from: today, to: week }).find((i) => !i.done && !isOver(i, today, minutesIST()))
+  const scheduleDetail = nextUp ? `Next: ${nextUp.title}, ${dueLabel(nextUp.day, today, nextUp.start).text}` : 'Nothing this week'
   const goalCount = (goals) => `${goals.filter((g) => goalState(g).done).length} of ${goals.length}`
   const goalDetail = [dayGoals.length && `Today ${goalCount(dayGoals)}`, weekGoals.length && `This week ${goalCount(weekGoals)}`].filter(Boolean).join(' · ')
 
@@ -134,7 +141,8 @@ export default async function OverviewPage() {
         />
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <MoneyLink href="/schedules" title="Schedules" detail={scheduleDetail} />
         <MoneyLink href="/goals" title="Goals" detail={goalDetail || 'Daily, weekly, monthly, yearly'} />
         <MoneyLink
           href="/docs"
@@ -147,7 +155,7 @@ export default async function OverviewPage() {
           title="Events"
           detail={nextEvent ? `Next: ${nextEvent.title}, ${formatDay(nextEvent.happened_on, today)}` : events.length ? `${events.length === 1 ? '1 event' : `${events.length} events`}` : 'Upcoming and past events'}
         />
-        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" className="col-span-2 lg:col-span-1" />
+        <MoneyLink href="/people" title="Team" detail="Employees, their tasks and goals" />
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
