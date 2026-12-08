@@ -41,12 +41,12 @@ const FEATURES = [
   { href: '/people', title: 'Team' },
 ]
 
-/** The features as big cards, two to a row on a phone: the name and an arrow. */
+/** The features as big cards, two to a row: phone only, as a laptop has them in the sidebar. */
 function FeatureButtons() {
   return (
-    <nav aria-label="Features" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <nav aria-label="Features" className="mb-4 grid grid-cols-2 gap-3 md:hidden">
       {FEATURES.map(({ href, title }) => (
-        <Link key={href} href={href} className="press card-surface flex min-h-[4.5rem] items-center justify-between gap-2 rounded-card bg-surface p-4 md:px-5">
+        <Link key={href} href={href} className="press card-surface flex min-h-[4.5rem] items-center justify-between gap-2 rounded-card bg-surface p-4">
           <span className="min-w-0 truncate text-headline text-ink">{title}</span>
           <ChevronRight size={18} className="shrink-0 text-muted" aria-hidden="true" />
         </Link>
